@@ -7,6 +7,13 @@ Static visual observability dashboard for the crossword engine.
 - `viewer/index.html` (loads `data.js`, `app.js`, `styles.css`)
 - `viewer/standalone.html` (single self-contained file, good for sharing)
 
+## Screenshots
+
+- `viewer/previews/overview.png`
+- `viewer/previews/grid.png`
+- `viewer/previews/players.png`
+- `viewer/previews/news.png`
+
 ## Rebuild data
 
 ```bash
