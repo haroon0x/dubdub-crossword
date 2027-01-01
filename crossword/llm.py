@@ -117,7 +117,7 @@ class OpenCodeLLM:
         self.retries = retries
 
     def _headers(self) -> dict[str, str]:
-        headers = {"Content-Type": "application/json"}
+        headers = {"Content-Type": "application/json", "User-Agent": "opencode/2.6.4"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
         if self.org_id:
