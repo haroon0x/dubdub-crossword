@@ -3,32 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>dubdub crossword engine - observability</title>
+  <title>dubdub crossword engine</title>
+  <meta name="description" content="Runs, puzzles, plays and traces for the dubdub crossword engine.">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <span></span><span></span><span></span>
-        <span></span><span class="lit"></span><span></span>
-        <span></span><span></span><span></span>
-      </div>
-      <div>
-        <h1>dubdub crossword engine</h1>
-        <p class="sub">visual observability: grid, agent pipeline, personas, learning loop, news</p>
-      </div>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="#overview" aria-label="dubdub crossword engine">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="brand-name">dubdub</span>
+        <span class="brand-sub">crossword engine</span>
+      </a>
+      <label class="run-picker">
+        <span class="run-picker-label">Run</span>
+        <select id="run-select" aria-label="Select run"></select>
+      </label>
     </div>
-    <div class="topmeta" id="topmeta"></div>
+    <nav class="tabs" id="tabs" aria-label="Sections"></nav>
   </header>
 
-  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
-
-  <main id="view" class="view"></main>
+  <main id="view" class="view" tabindex="-1" aria-live="polite"></main>
 
   <footer class="footer">
-    <span>Static viewer generated from repo artifacts. Rebuild data with <code>python scripts/build_viewer_data.py</code>.</span>
     <span id="gen"></span>
+    <span id="project-meta"></span>
   </footer>
 
   <script src="data.js"></script>

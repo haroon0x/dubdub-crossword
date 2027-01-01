@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "updated_at": "2027-01-01T19:31:44+00:00",
+  "runs": [
+    {
+      "run_id": "20270101-185809-experiment-smoke",
+      "kind": "experiment",
+      "name": "Smoke LLM call",
+      "started_at": "2027-01-01T18:58:09.959303+00:00",
+      "finished_at": "2027-01-01T19:31:44+00:00",
+      "status": "completed",
+      "model": "@cf/openai/gpt-oss-120b",
+      "base_url_host": "",
+      "git_commit": "f2c2baa",
+      "dates": [],
+      "summary": {
+        "imported_from": "runs/traces/llm_calls.jsonl",
+        "llm_calls": 1,
+        "model": "@cf/openai/gpt-oss-120b"
+      },
+      "puzzle_count": 0,
+      "play_count": 0,
+      "trace_files": [
+        "traces/events.jsonl",
+        "traces/llm_calls.jsonl"
+      ],
+      "improvement_log": null,
+      "path": "runs/20270101-185809-experiment-smoke"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "imported_from": "runs/traces/llm_calls.jsonl",
+  "temperature": 0.2,
+  "purpose": "smoke.test"
+}

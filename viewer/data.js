@@ -1,12 +1,23 @@
 window.CROSSWORD_VIEW = {
-  "generated_at": "2027-01-01T19:08:11.155214+00:00",
+  "generated_at": "2027-01-01T19:46:17.674869+00:00",
   "project": {
     "name": "dubdub crossword engine",
     "repo": "https://github.com/haroon0x/dubdub-crossword",
     "model": "@cf/openai/gpt-oss-120b",
-    "base_url": "https://api.cloudflare.com/client/v4/accounts/c4fcab9182c834b395578a0997f8be61/ai/v1"
+    "host": "api.cloudflare.com"
   },
   "config": {
+    "GRID_SIZE": 9,
+    "WORD_COUNT": 8,
+    "TARGET_MIN_SOLVED": 5,
+    "TARGET_MAX_SOLVED": 6,
+    "TRAINING_DATES": [
+      "2026-12-26",
+      "2026-12-27",
+      "2026-12-28",
+      "2026-12-29",
+      "2026-12-30"
+    ],
     "FINAL_DATES": [
       "2026-12-31",
       "2027-01-01",
@@ -17,8 +28,15 @@ window.CROSSWORD_VIEW = {
       "final-2",
       "final-3"
     ],
-    "TARGET_MIN_SOLVED": 5,
-    "TARGET_MAX_SOLVED": 6
+    "SEED_POLICY": {
+      "version": 0,
+      "topic_quota": {
+        "sports": 3,
+        "entertainment": 3,
+        "current_affairs": 2
+      },
+      "notes": []
+    }
   },
   "modules": [
     {
@@ -35,7 +53,7 @@ window.CROSSWORD_VIEW = {
         "Puzzle",
         "Play"
       ],
-      "note": ""
+      "note": "Dataclasses and enums shared by every module."
     },
     {
       "path": "crossword/config.py",
@@ -48,7 +66,7 @@ window.CROSSWORD_VIEW = {
         "FINAL_DATES",
         "SEED_POLICY"
       ],
-      "note": ""
+      "note": "Grid size, personas, dates and seed policy."
     },
     {
       "path": "crossword/llm.py",
@@ -60,7 +78,7 @@ window.CROSSWORD_VIEW = {
         "extract_json",
         "build_default_llm"
       ],
-      "note": "OpenAI-compatible HTTP client; local .env points at Cloudflare gpt-oss-120b. Logs calls to LLM_TRACE_PATH when set."
+      "note": "OpenAI-compatible HTTP client. Logs calls when a trace path is set."
     },
     {
       "path": "crossword/io.py",
@@ -72,7 +90,7 @@ window.CROSSWORD_VIEW = {
         "puzzle_from_dict",
         "corpus_to_dict"
       ],
-      "note": ""
+      "note": "Puzzle, play and corpus JSON conversion."
     },
     {
       "path": "crossword/validate.py",
@@ -83,7 +101,7 @@ window.CROSSWORD_VIEW = {
         "validate_dict",
         "validate_file"
       ],
-      "note": ""
+      "note": "Runs the bundled check_puzzle rules."
     },
     {
       "path": "crossword/prompts.py",
@@ -94,7 +112,7 @@ window.CROSSWORD_VIEW = {
         "render_prompt",
         "load_prompt"
       ],
-      "note": ""
+      "note": "Loads prompts/*.md templates."
     },
     {
       "path": "crossword/trace.py",
@@ -102,10 +120,24 @@ window.CROSSWORD_VIEW = {
       "status": "implemented",
       "todo_count": 0,
       "symbols": [
-        "TraceLogger.llm_call",
-        "TraceLogger.event"
+        "TraceLogger",
+        "read_jsonl",
+        "sanitize"
       ],
-      "note": "JSONL trace helper read by the viewer's Creator & traces tab."
+      "note": "JSONL logger with secret redaction. Split events and LLM calls inside a run folder."
+    },
+    {
+      "path": "crossword/runs.py",
+      "name": "Run store",
+      "status": "implemented",
+      "todo_count": 0,
+      "symbols": [
+        "RunStore",
+        "RunHandle",
+        "list_runs",
+        "load_run"
+      ],
+      "note": "One self-contained folder per run: manifest, config snapshots, news, puzzles, plays, log, traces."
     },
     {
       "path": "crossword/news.py",
@@ -115,10 +147,9 @@ window.CROSSWORD_VIEW = {
       "symbols": [
         "fetch_news",
         "load_news",
-        "build_reading_pack",
-        "decode_google_news_link"
+        "build_reading_pack"
       ],
-      "note": "Google News RSS with date filter, publisher fetch, cache in data/news, reading packs. 8 articles per topic per day."
+      "note": "Google News RSS by exact date, publisher fetch, cached corpora, persona reading packs."
     },
     {
       "path": "crossword/grid.py",
@@ -142,7 +173,7 @@ window.CROSSWORD_VIEW = {
         "propose_candidates",
         "fit_grid"
       ],
-      "note": "Stub: candidate generation, filtering, grid fit, clue attachment."
+      "note": "Stub: candidates, filtering, grid fit, clue and source assembly."
     },
     {
       "path": "crossword/player.py",
@@ -154,7 +185,7 @@ window.CROSSWORD_VIEW = {
         "simulate_play",
         "reading_pack"
       ],
-      "note": "Stub: public puzzle view, persona reading pack, guess simulation."
+      "note": "Stub: public puzzle view, reading pack, persona guesses, miss-streak simulator."
     },
     {
       "path": "crossword/improve.py",
@@ -166,7 +197,7 @@ window.CROSSWORD_VIEW = {
         "apply_update",
         "write_log_entry"
       ],
-      "note": "Stub: summarize plays, propose bounded policy patch, write log."
+      "note": "Stub: summarize plays, propose bounded policy patch, write log entry."
     },
     {
       "path": "crossword/loop.py",
@@ -178,7 +209,7 @@ window.CROSSWORD_VIEW = {
         "FinalRunner.run",
         "run_ablation"
       ],
-      "note": "Stub: 5-round loop, ablation replay, final unseen run."
+      "note": "Stub: 5-round loop, frozen-policy ablation, final unseen run."
     },
     {
       "path": "run.py",
@@ -193,261 +224,7 @@ window.CROSSWORD_VIEW = {
         "final",
         "validate"
       ],
-      "note": ""
-    }
-  ],
-  "puzzles": [
-    {
-      "puzzle_id": "final-1",
-      "news_date": "2026-12-30",
-      "grid": [
-        "T#####W##",
-        "R#####I##",
-        "ALBUM#C##",
-        "I#U#E#K#M",
-        "L#D#D#E#E",
-        "E#G#ACTOR",
-        "R#E#L###G",
-        "##T#####E",
-        "###SINGER"
-      ],
-      "words": [
-        {
-          "id": "1D",
-          "direction": "down",
-          "row": 1,
-          "col": 1,
-          "answer": "TRAILER",
-          "clue": "Two-minute preview that broke a one-day viewing record",
-          "topic": "entertainment",
-          "source": {
-            "title": "Space drama trailer breaks one-day viewing record",
-            "url": "https://example.com/news/space-drama-trailer-breaks-one-day-viewing-record",
-            "published_date": "2026-12-30"
-          }
-        },
-        {
-          "id": "2D",
-          "direction": "down",
-          "row": 1,
-          "col": 7,
-          "answer": "WICKET",
-          "clue": "It fell on the last ball to seal a one-run win",
-          "topic": "sports",
-          "source": {
-            "title": "Last-ball wicket seals one-run win",
-            "url": "https://example.com/news/last-ball-wicket-seals-one-run-win",
-            "published_date": "2026-12-30"
-          }
-        },
-        {
-          "id": "3A",
-          "direction": "across",
-          "row": 3,
-          "col": 1,
-          "answer": "ALBUM",
-          "clue": "Surprise midnight release with 11 new songs",
-          "topic": "entertainment",
-          "source": {
-            "title": "Band drops surprise 11-song album at midnight",
-            "url": "https://example.com/news/band-drops-surprise-11-song-album-at-midnight",
-            "published_date": "2026-12-30"
-          }
-        },
-        {
-          "id": "4D",
-          "direction": "down",
-          "row": 3,
-          "col": 3,
-          "answer": "BUDGET",
-          "clue": "Annual spending plan that raised school funding",
-          "topic": "current_affairs",
-          "source": {
-            "title": "City budget raises school funding",
-            "url": "https://example.com/news/city-budget-raises-school-funding",
-            "published_date": "2026-12-30"
-          }
-        },
-        {
-          "id": "5D",
-          "direction": "down",
-          "row": 3,
-          "col": 5,
-          "answer": "MEDAL",
-          "clue": "A teenage sprinter won her first one",
-          "topic": "sports",
-          "source": {
-            "title": "Teenage sprinter wins first medal",
-            "url": "https://example.com/news/teenage-sprinter-wins-first-medal",
-            "published_date": "2026-12-30"
-          }
-        },
-        {
-          "id": "6D",
-          "direction": "down",
-          "row": 4,
-          "col": 9,
-          "answer": "MERGER",
-          "clue": "Deal turning two rival airlines into one",
-          "topic": "current_affairs",
-          "source": {
-            "title": "Rival airlines agree merger",
-            "url": "https://example.com/news/rival-airlines-agree-merger",
-            "published_date": "2026-12-30"
-          }
-        },
-        {
-          "id": "7A",
-          "direction": "across",
-          "row": 6,
-          "col": 5,
-          "answer": "ACTOR",
-          "clue": "Performer making his directing debut",
-          "topic": "entertainment",
-          "source": {
-            "title": "Actor to make directing debut",
-            "url": "https://example.com/news/actor-to-make-directing-debut",
-            "published_date": "2026-12-30"
-          }
-        },
-        {
-          "id": "8A",
-          "direction": "across",
-          "row": 9,
-          "col": 4,
-          "answer": "SINGER",
-          "clue": "Performer who added five extra tour dates",
-          "topic": "entertainment",
-          "source": {
-            "title": "Singer adds five tour dates after sell-out",
-            "url": "https://example.com/news/singer-adds-five-tour-dates-after-sell-out",
-            "published_date": "2026-12-30"
-          }
-        }
-      ],
-      "plays": [
-        {
-          "persona": "sports_fan",
-          "attempts": [
-            {
-              "word": "2D",
-              "guess": "WICKET"
-            },
-            {
-              "word": "5D",
-              "guess": "MEDAL"
-            },
-            {
-              "word": "1D",
-              "guess": "TRAILER"
-            },
-            {
-              "word": "3A",
-              "guess": "ALBUM"
-            },
-            {
-              "word": "7A",
-              "guess": "ACTOR"
-            },
-            {
-              "word": "8A",
-              "guess": ""
-            },
-            {
-              "word": "4D",
-              "guess": ""
-            },
-            {
-              "word": "6D",
-              "guess": ""
-            }
-          ],
-          "gave_up": true,
-          "words_solved": 5
-        },
-        {
-          "persona": "entertainment_fan",
-          "attempts": [
-            {
-              "word": "1D",
-              "guess": "TRAILER"
-            },
-            {
-              "word": "3A",
-              "guess": "ALBUM"
-            },
-            {
-              "word": "7A",
-              "guess": "ACTOR"
-            },
-            {
-              "word": "8A",
-              "guess": "SINGER"
-            },
-            {
-              "word": "2D",
-              "guess": "WICKET"
-            },
-            {
-              "word": "5D",
-              "guess": "MEDAL"
-            },
-            {
-              "word": "4D",
-              "guess": ""
-            },
-            {
-              "word": "6D",
-              "guess": ""
-            }
-          ],
-          "gave_up": false,
-          "words_solved": 6
-        },
-        {
-          "persona": "current_affairs_fan",
-          "attempts": [
-            {
-              "word": "4D",
-              "guess": "BUDGET"
-            },
-            {
-              "word": "6D",
-              "guess": "MERGER"
-            },
-            {
-              "word": "2D",
-              "guess": "WICKET"
-            },
-            {
-              "word": "5D",
-              "guess": "MEDAL"
-            },
-            {
-              "word": "1D",
-              "guess": "TRAILER"
-            },
-            {
-              "word": "3A",
-              "guess": ""
-            },
-            {
-              "word": "7A",
-              "guess": ""
-            },
-            {
-              "word": "8A",
-              "guess": ""
-            }
-          ],
-          "gave_up": false,
-          "words_solved": 5
-        }
-      ],
-      "source_path": "examples/sample_puzzle.json",
-      "kind": "sample",
-      "label": "Sample puzzle (made-up news)",
-      "validation": []
+      "note": "CLI for news, llm, viewer, loop, ablation, final and validate."
     }
   ],
   "news": {
@@ -473,7 +250,7 @@ window.CROSSWORD_VIEW = {
           "published_date": "2026-12-26",
           "published_at": "2026-12-26T14:19:51+05:30",
           "topic": "sports",
-          "body": "South Africa fast-bowling great Dale Steyn has backed his country to come from behind and beat England 2-1 in the three-Test series. <p><a href=\"https://www.skysports.com/cricket/news/13626009/england-beat-south-africa-by-218-runs-in-first-test-in-johannesburg-to-take-1-0-lead-in-three-match-series\">The Proteas slumped to a 218-run defeat in the first game at Johannesburg </a>as they were made to pay for a wayward bowling display on the opening day which allowed their opponents to sprint to 173-0 and then being rolled for 150 in their first innings.</p><p>Temba Bavuma's side, who top the Test rankings, rallied from a hammering by Australia in October to win the next two matches by huge margins and claim a 2-1 series success.</p><ul><li><a href=\"https://www.skysports.com/cricket/news/13627207/south-africa-warn-of-green-mamba-pitch-for-second-england-test-as-home-side-suffer-lungi-ngidi-injury-blow\"><strong>Will there be a 'green mamba' pitch for second Test match?</strong></a></li><li><a href=\"https://www.skysports.com/cricket/news/13626009/england-beat-south-africa-by-218-runs-in-first-test-in-johannesburg-to-take-1-0-lead-in-three-match-series\"><strong>England earn thumping win over South Africa in first Test</strong></a></li><li><strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Latest Sky Sports deals</a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW</a></strong></li></ul><widget id=\"2\"></widget><p>Steyn told <em>Sky Sports</em> that he now expects another response from a South Africa team who have eight victories and a draw across their last nine Test series.</p><p>The 43-year-old, who bagged 439 wickets in 93 Tests between 2004 and 2019, was speaking ahead of the second Test at Centurion, a venue where South Africa have won 25 and lost only three of 31 matches.</p><p>Steyn said: \"England got over the line but that doesn't necessarily mean that I think they are now favourites to win the series.</p> <widget id=\"3\"></widget><p>\"South Africa have a history of starting off poorly and then coming back, so I still feel they will probably perform well and win 2-1.</p><p>\"I said 2-1 before the series but to win back-to-back Tests might be tough for them - I thought they might win the first, lose the second, win the third, something like that.</p><p>\"South Africa were due a bad match or bad innings and the first innings was so bad that they got themselves way behind the eight-ball.\"</p> <widget id=\"1\"></widget><h3>'Root one of my favourite players to watch'</h3><p>England captain Joe Root was named player of the match in Johannesburg after scoring his 42nd Test hundred - a masterful knock of 148 not out from 177 deliveries.</p><p>Root, who turns 36 on December 30, surpassed Australia great Ricky Ponting's tally of 41 Test tons and now only trails India's Sachin Tendulkar (51) and South Africa's Jacques Kallis (45) on that list.</p><p>Steyn said: \"Root has been one of my favourite players to watch for so long and has cemented himself as to what a serious player he is.</p><p>\"He still has years to come.\"</p> <widget id=\"4\"></widget><p>Steyn also praised England quick Sonny Baker, 23, whose four wickets in the match at Wanderers Stadium included ripsnorters to remove Bavuma and Wiaan Mulder caught behind.</p><p>He added: \"I was pretty impressed with Baker.</p><p>\"He got the ball in the right area, bowled quickly, managed to put batters under pressure and picked up wickets.\"</p><p>Steyn spoke, too, about England's travelling Barmy Army bringing the \"joy and spirit\" out of South Africa - and the home side desperately need that at Centurion, where defeat would mark a first series loss in the longest format since February 2024.</p> <widget id=\"5\"></widget><p><strong>Watch day one of the second Test between South Africa and England, at Centurion, live on <em>Sky Sports Cricket</em> and <em>Sky Sports Main Event</em> from 7am on Boxing Day (Saturday) with the first ball at 8am. <a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Latest Sky Sports deals</a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW</a>.</strong></p><h3><strong>England in South Africa - results/schedule</strong></h3><p><em><a href=\"https://www.skysports.com/watch/cricket-on-sky\">All games live on Sky Sports Cricket</a>; all times UK and Ireland</em></p><ul><li><strong>First Test: <a href=\"https://www.skysports.com/cricket/news/13626009/england-beat-south-africa-by-218-runs-in-first-test-in-johannesburg-to-take-1-0-lead-in-three-match-series\">England won by 218 runs in Johannesburg</a></strong></li><li><strong>December 26-30:</strong> Second Test, Centurion (8am)</li><li><strong>January 3-7:</strong> Third Test, Cape Town (8.30am)</li><li><strong>January 10: </strong>First ODI, Paarl (8am)</li><li><strong>January 13: </strong>Second ODI, Bloemfontein (11.30am)</li><li><strong>January 15:</strong> Third ODI, Bloemfontein (8am)</li></ul>"
+          "body": "South Africa fast-bowling great Dale Steyn has backed his country to come from behind and beat England 2-1 in the three-Test series. <p><a href=\"https://www.skysports.com/cricket/news/13626009/england-beat-south-africa-by-218-runs-in-first-test-in-johannesburg-to-take-1-0-lead-in-three-match-series\">The Proteas slumped to a 218-run defeat in the first game at Johannesburg <\/a>as they were made to pay for a wayward bowling display on the opening day which allowed their opponents to sprint to 173-0 and then being rolled for 150 in their first innings.<\/p><p>Temba Bavuma's side, who top the Test rankings, rallied from a hammering by Australia in October to win the next two matches by huge margins and claim a 2-1 series success.<\/p><ul><li><a href=\"https://www.skysports.com/cricket/news/13627207/south-africa-warn-of-green-mamba-pitch-for-second-england-test-as-home-side-suffer-lungi-ngidi-injury-blow\"><strong>Will there be a 'green mamba' pitch for second Test match?<\/strong><\/a><\/li><li><a href=\"https://www.skysports.com/cricket/news/13626009/england-beat-south-africa-by-218-runs-in-first-test-in-johannesburg-to-take-1-0-lead-in-three-match-series\"><strong>England earn thumping win over South Africa in first Test<\/strong><\/a><\/li><li><strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Latest Sky Sports deals<\/a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW<\/a><\/strong><\/li><\/ul><widget id=\"2\"><\/widget><p>Steyn told <em>Sky Sports<\/em> that he now expects another response from a South Africa team who have eight victories and a draw across their last nine Test series.<\/p><p>The 43-year-old, who bagged 439 wickets in 93 Tests between 2004 and 2019, was speaking ahead of the second Test at Centurion, a venue where South Africa have won 25 and lost only three of 31 matches.<\/p><p>Steyn said: \"England got over the line but that doesn't necessarily mean that I think they are now favourites to win the series.<\/p> <widget id=\"3\"><\/widget><p>\"South Africa have a history of starting off poorly and then coming back, so I still feel they will probably perform well and win 2-1.<\/p><p>\"I said 2-1 before the series but to win back-to-back Tests might be tough for them - I thought they might win the first, lose the second, win the third, something like that.<\/p><p>\"South Africa were due a bad match or bad innings and the first innings was so bad that they got themselves way behind the eight-ball.\"<\/p> <widget id=\"1\"><\/widget><h3>'Root one of my favourite players to watch'<\/h3><p>England captain Joe Root was named player of the match in Johannesburg after scoring his 42nd Test hundred - a masterful knock of 148 not out from 177 deliveries.<\/p><p>Root, who turns 36 on December 30, surpassed Australia great Ricky Ponting's tally of 41 Test tons and now only trails India's Sachin Tendulkar (51) and South Africa's Jacques Kallis (45) on that list.<\/p><p>Steyn said: \"Root has been one of my favourite players to watch for so long and has cemented himself as to what a serious player he is.<\/p><p>\"He still has years to come.\"<\/p> <widget id=\"4\"><\/widget><p>Steyn also praised England quick Sonny Baker, 23, whose four wickets in the match at Wanderers Stadium included ripsnorters to remove Bavuma and Wiaan Mulder caught behind.<\/p><p>He added: \"I was pretty impressed with Baker.<\/p><p>\"He got the ball in the right area, bowled quickly, managed to put batters under pressure and picked up wickets.\"<\/p><p>Steyn spoke, too, about England's travelling Barmy Army bringing the \"joy and spirit\" out of South Africa - and the home side desperately need that at Centurion, where defeat would mark a first series loss in the longest format since February 2024.<\/p> <widget id=\"5\"><\/widget><p><strong>Watch day one of the second Test between South Africa and England, at Centurion, live on <em>Sky Sports Cricket<\/em> and <em>Sky Sports Main Event<\/em> from 7am on Boxing Day (Saturday) with the first ball at 8am. <a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Latest Sky Sports deals<\/a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW<\/a>.<\/strong><\/p><h3><strong>England in South Africa - results/schedule<\/strong><\/h3><p><em><a href=\"https://www.skysports.com/watch/cricket-on-sky\">All games live on Sky Sports Cricket<\/a>; all times UK and Ireland<\/em><\/p><ul><li><strong>First Test: <a href=\"https://www.skysports.com/cricket/news/13626009/england-beat-south-africa-by-218-runs-in-first-test-in-johannesburg-to-take-1-0-lead-in-three-match-series\">England won by 218 runs in Johannesburg<\/a><\/strong><\/li><li><strong>December 26-30:<\/strong> Second Test, Centurion (8am)<\/li><li><strong>January 3-7:<\/strong> Third Test, Cape Town (8.30am)<\/li><li><strong>January 10: <\/strong>First ODI, Paarl (8am)<\/li><li><strong>January 13: <\/strong>Second ODI, Bloemfontein (11.30am)<\/li><li><strong>January 15:<\/strong> Third ODI, Bloemfontein (8am)<\/li><\/ul>"
         },
         {
           "id": "a03",
@@ -779,7 +556,7 @@ window.CROSSWORD_VIEW = {
           "published_date": "2026-12-27",
           "published_at": "2026-12-27T23:32:29+05:30",
           "topic": "sports",
-          "body": "Chelsea manager Xabi Alonso labelled Joao Pedro one of the world's best strikers as he marked his first start after two months out with a hat-trick in their 3-1 win at Coventry - but issued a word of caution over a potential knock. <p>It took less than six minutes for the 25-year-old, who had not started a game since early October, to announce his return with the first of three well-taken goals at the CBS Arena, before he was withdrawn following treatment on a leg injury.</p><p>Speaking to <em>Sky Sports </em>after the game, Alonso said: \"Joao is a special player. One of the top strikers in the world for me, and the impact he's shown after two games straight away - the hat-trick, decisive goals, it was even better than expected. We're very happy with that.</p><widget id=\"11\"></widget><ul><li><a href=\"https://www.skysports.com/football/coventry-city-vs-chelsea/report/559605\"><strong>Coventry 1-3 Chelsea - Match report and highlights</strong></a></li><li><a href=\"https://qrcode.skysports.com/TransfersSkySportsApp\" target=\"_blank\">Transfer Centre LIVE!</a> | <a href=\"https://qrcode.skysports.com/skysports/Chelsblogarticles\" target=\"_blank\">Chelsea news & transfers</a>🔵</li><li><a href=\"https://qrcode.skysports.com/Chelseascores\" target=\"_blank\">Chelsea fixtures & scores</a> | <a href=\"https://qrcode.skysports.com/skysports/FreePLHighlightsFirst\" target=\"_blank\">FREE Chelsea highlights</a>▶️</li><li>Got Sky? <a href=\"https://qrcode.skysports.com/skysports/WatchPremarticles\" target=\"_blank\">Watch Premier League games LIVE on your phone</a>📱</li><li>Not got Sky? <a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\" target=\"_blank\">Latest Sky Sports deals</a> or <a href=\"https://www.nowtv.com/membership/watch-sky-sports/football/premier-league?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\">stream PL games with no contract</a>📺</li></ul><p>\"The second one was quite spectacular, the action from many players. Cole made a very magic moment and led to the goal from Joao.\"</p><p>\"He is a very versatile No 9,\" he later added. \"He can score goals, he can be very lethal in the box but as well he is able to connect, he's able to participate in the game, in the free spaces.</p> <widget id=\"9\"></widget><p>\"So for me, that's why he's such a talented striker, he's one of the best in the world for me. And today he has shown and now after the injury that he's getting better and better.\"</p><p>Joao Pedro had not been expected to last the full 90 after more than two months out injured but was forced off after 65 minutes after receiving some treatment, with replacement Danny Welbeck quickly readied.</p><p>He was fit enough to remain in the dugout and was seen on the pitch after full-time, but Alonso clarified the severity of Joao Pedro's injury, telling reporters: \"He felt something on the knee so we need to wait. It's still too early to tell.</p><p>\"We have a couple of days before the next game so right now I don't have any fresh update for you.\"</p><h3>Lampard: Joao Pedro has everything</h3> <widget id=\"2\"></widget><p>Chelsea legend and Coventry boss Frank Lampard lamented having failed to sign Joao Pedro when he was in charge at Everton after the then-Watford player decided to join Brighton.</p><p>After hitting double figures in the top flight for the first time in his final season at the Amex in 2024/25, he struck 15 Premier League goals last season and has already now scored eight in as many games in this campaign, despite missing more than half of it through injury.</p><p>Lampard said: \"I have seen the development of Joao Pedro because when I was at Everton, he was a player we were interested in, he was at Watford and all the signs were there that he could become this sort of player although he wasn't at that point.</p><p>\"But now he's got everything in terms of hold-up play, in terms of the threat to run behind. But as much as anything, his box movement and finishing now is at a level which I think has really improved.</p> <widget id=\"6\"></widget><p>\"So it's hard and I can analyse my defenders and say, why didn't you do that? And the reality is that my defenders didn't have Championship players making those movements last year and now they're seeing a top, world-class player doing them.</p><p>\"So credit to Joao Pedro for what he has done to get to this level of performance.\"</p><p>Lampard's name was sung by the fans of his former side throughout the game at the CBS Arena and after full-time, though he did not acknowledge them until the end of the game.</p><p>The Coventry boss moved to reassure Coventry supporters he was not distracted by the adulation from his old side, saying: \"I just wanted to be respectful to it because I work for Coventry and I'm trying to do my best for us, to win the game, and I've also got a very good relationship with the Coventry fans here. I hope they know that I'll be in no way overexcited about it, from their point of view.</p><p>\"From my point of view, what Chelsea did to me as a football club changed my life. I had 13 years there and to hear them, I'm very thankful for the support they give to not just myself but a generation of players.</p><p>\"I didn't want to over-thank them on the pitch at the end either because I'm trying to do the right thing, because I'm working here now at Coventry but the relationship between myself and Chelsea fans I don't think will ever change. I know what the club did for me in my life.\"</p> <widget id=\"1\"></widget>"
+          "body": "Chelsea manager Xabi Alonso labelled Joao Pedro one of the world's best strikers as he marked his first start after two months out with a hat-trick in their 3-1 win at Coventry - but issued a word of caution over a potential knock. <p>It took less than six minutes for the 25-year-old, who had not started a game since early October, to announce his return with the first of three well-taken goals at the CBS Arena, before he was withdrawn following treatment on a leg injury.<\/p><p>Speaking to <em>Sky Sports <\/em>after the game, Alonso said: \"Joao is a special player. One of the top strikers in the world for me, and the impact he's shown after two games straight away - the hat-trick, decisive goals, it was even better than expected. We're very happy with that.<\/p><widget id=\"11\"><\/widget><ul><li><a href=\"https://www.skysports.com/football/coventry-city-vs-chelsea/report/559605\"><strong>Coventry 1-3 Chelsea - Match report and highlights<\/strong><\/a><\/li><li><a href=\"https://qrcode.skysports.com/TransfersSkySportsApp\" target=\"_blank\">Transfer Centre LIVE!<\/a> | <a href=\"https://qrcode.skysports.com/skysports/Chelsblogarticles\" target=\"_blank\">Chelsea news & transfers<\/a>🔵<\/li><li><a href=\"https://qrcode.skysports.com/Chelseascores\" target=\"_blank\">Chelsea fixtures & scores<\/a> | <a href=\"https://qrcode.skysports.com/skysports/FreePLHighlightsFirst\" target=\"_blank\">FREE Chelsea highlights<\/a>▶️<\/li><li>Got Sky? <a href=\"https://qrcode.skysports.com/skysports/WatchPremarticles\" target=\"_blank\">Watch Premier League games LIVE on your phone<\/a>📱<\/li><li>Not got Sky? <a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\" target=\"_blank\">Latest Sky Sports deals<\/a> or <a href=\"https://www.nowtv.com/membership/watch-sky-sports/football/premier-league?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\">stream PL games with no contract<\/a>📺<\/li><\/ul><p>\"The second one was quite spectacular, the action from many players. Cole made a very magic moment and led to the goal from Joao.\"<\/p><p>\"He is a very versatile No 9,\" he later added. \"He can score goals, he can be very lethal in the box but as well he is able to connect, he's able to participate in the game, in the free spaces.<\/p> <widget id=\"9\"><\/widget><p>\"So for me, that's why he's such a talented striker, he's one of the best in the world for me. And today he has shown and now after the injury that he's getting better and better.\"<\/p><p>Joao Pedro had not been expected to last the full 90 after more than two months out injured but was forced off after 65 minutes after receiving some treatment, with replacement Danny Welbeck quickly readied.<\/p><p>He was fit enough to remain in the dugout and was seen on the pitch after full-time, but Alonso clarified the severity of Joao Pedro's injury, telling reporters: \"He felt something on the knee so we need to wait. It's still too early to tell.<\/p><p>\"We have a couple of days before the next game so right now I don't have any fresh update for you.\"<\/p><h3>Lampard: Joao Pedro has everything<\/h3> <widget id=\"2\"><\/widget><p>Chelsea legend and Coventry boss Frank Lampard lamented having failed to sign Joao Pedro when he was in charge at Everton after the then-Watford player decided to join Brighton.<\/p><p>After hitting double figures in the top flight for the first time in his final season at the Amex in 2024/25, he struck 15 Premier League goals last season and has already now scored eight in as many games in this campaign, despite missing more than half of it through injury.<\/p><p>Lampard said: \"I have seen the development of Joao Pedro because when I was at Everton, he was a player we were interested in, he was at Watford and all the signs were there that he could become this sort of player although he wasn't at that point.<\/p><p>\"But now he's got everything in terms of hold-up play, in terms of the threat to run behind. But as much as anything, his box movement and finishing now is at a level which I think has really improved.<\/p> <widget id=\"6\"><\/widget><p>\"So it's hard and I can analyse my defenders and say, why didn't you do that? And the reality is that my defenders didn't have Championship players making those movements last year and now they're seeing a top, world-class player doing them.<\/p><p>\"So credit to Joao Pedro for what he has done to get to this level of performance.\"<\/p><p>Lampard's name was sung by the fans of his former side throughout the game at the CBS Arena and after full-time, though he did not acknowledge them until the end of the game.<\/p><p>The Coventry boss moved to reassure Coventry supporters he was not distracted by the adulation from his old side, saying: \"I just wanted to be respectful to it because I work for Coventry and I'm trying to do my best for us, to win the game, and I've also got a very good relationship with the Coventry fans here. I hope they know that I'll be in no way overexcited about it, from their point of view.<\/p><p>\"From my point of view, what Chelsea did to me as a football club changed my life. I had 13 years there and to hear them, I'm very thankful for the support they give to not just myself but a generation of players.<\/p><p>\"I didn't want to over-thank them on the pitch at the end either because I'm trying to do the right thing, because I'm working here now at Coventry but the relationship between myself and Chelsea fans I don't think will ever change. I know what the club did for me in my life.\"<\/p> <widget id=\"1\"><\/widget>"
         },
         {
           "id": "a09",
@@ -1211,7 +988,7 @@ window.CROSSWORD_VIEW = {
           "published_date": "2026-12-29",
           "published_at": "2026-12-29T00:25:06+05:30",
           "topic": "sports",
-          "body": "New Zealand took charge of the third Test against Australia to put themselves on course for a series win. <p>Tom Blundell made a decisive intervention with a record-making century at the Melbourne Cricket Ground.</p><p>Blundell made an unbeaten 111 for his third century in Australia - the most by any New Zealander - as the Black Caps overcame an early stutter on Monday to be 346-7 at stumps, leading Australia by 118 runs.</p><ul><li><strong><a href=\"https://www.skysports.com/cricket/news/13627841/england-revived-by-gus-atkinson-fifty-on-day-two-of-second-test-before-south-africa-close-with-lead-of-63-runs\">Atkinson revives England as SA take 63-run lead on day two</a></strong></li><li><strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Latest Sky Sports deals</a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW</a></strong></li></ul><p>Blundell shared a 126-run stand with Daryl Mitchell before adding an unbroken 64 with Nathan Smith (32 not out) to compound Australia's frustrations on a scorching day at the MCG.</p><p>New Zealand leads the four-Test series 1-0 and a win in Melbourne would secure the Trans-Tasman Trophy for the first time in 33 years.</p><p>Dropped on 75 and 87, Blundell brought up his eighth Test century, and second at the MCG, shortly before stumps to the delight of a large contingent of New Zealand supporters in the crowd of 56,000.</p><p>He reached his hundred off 183 balls with nine fours and a six and was visibly emotional as he acknowledged his team-mates and the boisterous Kiwi supporters making for a great atmosphere at the MCG.</p><widget id=\"1\"></widget><p>Earlier, Mitchell made a painstaking 64 off 198 balls, for his first half-century of the series, as he and Blundell wore down Australia's attack over more than four hours and 43.3 overs.</p><p>Josh Hazlewood (2-64) finally broke the partnership when Mitchell chipped a catch to Jack Clayton at midwicket with New Zealand 34 runs ahead at 262-6.</p><p>Glenn Phillips made 10 before a sharp catch by Cameron Green at gully gave Pat Cummins (1-77) his first wicket of the match.</p><p>Resuming Monday on 109-3, the visitors lost nightwatchman Michael Rae, who was run out on the second ball of the day, before Australia turned the screws to make scoring difficult with the Black Caps only able to add 65 runs for the session.</p><p>Australia offspinner Todd Murphy (2-68 from 30 overs) took the wicket of Rachin Ravindra and should have had Blundell if not for Travis Head's simple drop at cover late in the day.</p><p>Blundell also benefited from Alex Carey spilling a sharp chance standing up to the stumps for Scott Boland when on 75.</p><p>New Zealand won the Adelaide Test last week after the teams played to a draw in Perth. The final Test starts on January 4 at the Sydney Cricket Ground.</p><p><strong>Watch day three of the second Test between South Africa and England, at Centurion, live on <em>Sky Sports Cricket</em> and <em>Sky Sports Main Event</em>. <a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Latest Sky Sports deals</a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW</a>.</strong></p>"
+          "body": "New Zealand took charge of the third Test against Australia to put themselves on course for a series win. <p>Tom Blundell made a decisive intervention with a record-making century at the Melbourne Cricket Ground.<\/p><p>Blundell made an unbeaten 111 for his third century in Australia - the most by any New Zealander - as the Black Caps overcame an early stutter on Monday to be 346-7 at stumps, leading Australia by 118 runs.<\/p><ul><li><strong><a href=\"https://www.skysports.com/cricket/news/13627841/england-revived-by-gus-atkinson-fifty-on-day-two-of-second-test-before-south-africa-close-with-lead-of-63-runs\">Atkinson revives England as SA take 63-run lead on day two<\/a><\/strong><\/li><li><strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Latest Sky Sports deals<\/a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW<\/a><\/strong><\/li><\/ul><p>Blundell shared a 126-run stand with Daryl Mitchell before adding an unbroken 64 with Nathan Smith (32 not out) to compound Australia's frustrations on a scorching day at the MCG.<\/p><p>New Zealand leads the four-Test series 1-0 and a win in Melbourne would secure the Trans-Tasman Trophy for the first time in 33 years.<\/p><p>Dropped on 75 and 87, Blundell brought up his eighth Test century, and second at the MCG, shortly before stumps to the delight of a large contingent of New Zealand supporters in the crowd of 56,000.<\/p><p>He reached his hundred off 183 balls with nine fours and a six and was visibly emotional as he acknowledged his team-mates and the boisterous Kiwi supporters making for a great atmosphere at the MCG.<\/p><widget id=\"1\"><\/widget><p>Earlier, Mitchell made a painstaking 64 off 198 balls, for his first half-century of the series, as he and Blundell wore down Australia's attack over more than four hours and 43.3 overs.<\/p><p>Josh Hazlewood (2-64) finally broke the partnership when Mitchell chipped a catch to Jack Clayton at midwicket with New Zealand 34 runs ahead at 262-6.<\/p><p>Glenn Phillips made 10 before a sharp catch by Cameron Green at gully gave Pat Cummins (1-77) his first wicket of the match.<\/p><p>Resuming Monday on 109-3, the visitors lost nightwatchman Michael Rae, who was run out on the second ball of the day, before Australia turned the screws to make scoring difficult with the Black Caps only able to add 65 runs for the session.<\/p><p>Australia offspinner Todd Murphy (2-68 from 30 overs) took the wicket of Rachin Ravindra and should have had Blundell if not for Travis Head's simple drop at cover late in the day.<\/p><p>Blundell also benefited from Alex Carey spilling a sharp chance standing up to the stumps for Scott Boland when on 75.<\/p><p>New Zealand won the Adelaide Test last week after the teams played to a draw in Perth. The final Test starts on January 4 at the Sydney Cricket Ground.<\/p><p><strong>Watch day three of the second Test between South Africa and England, at Centurion, live on <em>Sky Sports Cricket<\/em> and <em>Sky Sports Main Event<\/em>. <a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Latest Sky Sports deals<\/a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW<\/a>.<\/strong><\/p>"
         },
         {
           "id": "a03",
@@ -1241,7 +1018,7 @@ window.CROSSWORD_VIEW = {
           "published_date": "2026-12-29",
           "published_at": "2026-12-29T13:30:00+05:30",
           "topic": "sports",
-          "body": "The top stories and transfer rumours from Wednesday's newspapers... <h3>PREMIER LEAGUE</h3><p>Manchester United and former club Everton are interested in bringing John Stones back to England in January - <em>Daily Mirror</em></p><p>Borussia Dortmund are weighing up a January loan move for Liverpool's Jeremie Frimpong, who continues to have his critics defensively - <em>Daily Mirror</em></p><p>Wayne Rooney believes Mauricio Pochettino's entire squad should be up for sale when the transfer window opens on Friday - <em>Daily Mail</em></p><ul><li><a href=\"https://qrcode.skysports.com/TransfersSkySportsApp\" target=\"_blank\"><strong>Transfer Centre LIVE!</strong></a> <strong>| </strong><a href=\"https://www.skysports.com/football/story-telling/11095/13108333/football-transfer-news-rumours-reports-and-gossip?inApp=true\" target=\"_blank\"><strong>Latest on YOUR PL club!</strong></a></li><li><strong>Got Sky? <a href=\"https://qrcode.skysports.com/skysports/WatchPremarticles\" target=\"_blank\">Watch LIVE football on your phone</a></strong><strong>📱</strong></li><li><strong>Not got Sky? </strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>Get Sky Sports</strong></a><strong> or </strong><a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>stream with no contract on NOW</strong></a></li></ul><widget id=\"107\"></widget><p>Declan Rice has been urged by former West Ham team-mate Marko Arnautovic to join either Real Madrid or Barcelona in the summer in order to take his game to another level - <em>Daily Mirror</em></p><p>Wayne Rooney says Manchester United should swap Marcus Rashford for someone like Victor Osimhen this January because the England forward doesn't want to be at the club - <em>Daily Mirror</em></p><p>Michael Carrick is on Fulham's managerial shortlist to replace Alvaro Arbeloa if he is sacked, according to reports - The Sun</p> <widget id=\"108\"></widget><p>Ibrahima Konate claims circumstances surrounding his Liverpool exit are \"not what the fans think\" but refuses to reveal more about his summer departure - <em>Daily Mirror</em></p><p>Lisandro Martinez has resumed training amid major doubts over his Manchester United future - <em>The Sun </em></p> <widget id=\"109\"></widget><p>Wayne Rooney says Manchester United will need to spend more than £50m when the January transfer window opens if they want to avoid relegation - <em>The Sun</em></p><p>Liverpool hope to welcome back several players from their injury and illness-hit squad this week, but boss Andoni Iraola admits the situation remains unpredictable, with \"someone new\" coming down with a temperature - <em>Daily Mail</em></p><h3><strong>SCOTTISH FOOTBALL</strong></h3><p>Derek McInnes has said Ivor Pandur is the best goalkeeper in the country - <em>Scottish Sun</em></p><p>James Forrest insists Haissem Hassan's return is Martin O'Neill's decision, but says the Celtic squad are keen to see him succeed - <em>Scottish Sun</em></p> <widget id=\"97\"></widget><p>Plus: Celtic hero Peter Grant reckons his old club should have moved to sign Rangers star Tochi Chukwuani - <em>Scottish Sun</em></p><p>Ex-Rangers winger Oliver Antman is set to leave Anderlecht just six months after leaving Ibrox after being told he is surplus to requirements - <em>Scottish Sun</em></p><p>Tony Watt is preparing to celebrate his 33rd birthday with contract talks as he looks to finish his career at Partick Thistle - <em>Scottish Sun</em></p> <widget id=\"104\"></widget>"
+          "body": "The top stories and transfer rumours from Wednesday's newspapers... <h3>PREMIER LEAGUE<\/h3><p>Manchester United and former club Everton are interested in bringing John Stones back to England in January - <em>Daily Mirror<\/em><\/p><p>Borussia Dortmund are weighing up a January loan move for Liverpool's Jeremie Frimpong, who continues to have his critics defensively - <em>Daily Mirror<\/em><\/p><p>Wayne Rooney believes Mauricio Pochettino's entire squad should be up for sale when the transfer window opens on Friday - <em>Daily Mail<\/em><\/p><ul><li><a href=\"https://qrcode.skysports.com/TransfersSkySportsApp\" target=\"_blank\"><strong>Transfer Centre LIVE!<\/strong><\/a> <strong>| <\/strong><a href=\"https://www.skysports.com/football/story-telling/11095/13108333/football-transfer-news-rumours-reports-and-gossip?inApp=true\" target=\"_blank\"><strong>Latest on YOUR PL club!<\/strong><\/a><\/li><li><strong>Got Sky? <a href=\"https://qrcode.skysports.com/skysports/WatchPremarticles\" target=\"_blank\">Watch LIVE football on your phone<\/a><\/strong><strong>📱<\/strong><\/li><li><strong>Not got Sky? <\/strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>Get Sky Sports<\/strong><\/a><strong> or <\/strong><a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>stream with no contract on NOW<\/strong><\/a><\/li><\/ul><widget id=\"107\"><\/widget><p>Declan Rice has been urged by former West Ham team-mate Marko Arnautovic to join either Real Madrid or Barcelona in the summer in order to take his game to another level - <em>Daily Mirror<\/em><\/p><p>Wayne Rooney says Manchester United should swap Marcus Rashford for someone like Victor Osimhen this January because the England forward doesn't want to be at the club - <em>Daily Mirror<\/em><\/p><p>Michael Carrick is on Fulham's managerial shortlist to replace Alvaro Arbeloa if he is sacked, according to reports - The Sun<\/p> <widget id=\"108\"><\/widget><p>Ibrahima Konate claims circumstances surrounding his Liverpool exit are \"not what the fans think\" but refuses to reveal more about his summer departure - <em>Daily Mirror<\/em><\/p><p>Lisandro Martinez has resumed training amid major doubts over his Manchester United future - <em>The Sun <\/em><\/p> <widget id=\"109\"><\/widget><p>Wayne Rooney says Manchester United will need to spend more than £50m when the January transfer window opens if they want to avoid relegation - <em>The Sun<\/em><\/p><p>Liverpool hope to welcome back several players from their injury and illness-hit squad this week, but boss Andoni Iraola admits the situation remains unpredictable, with \"someone new\" coming down with a temperature - <em>Daily Mail<\/em><\/p><h3><strong>SCOTTISH FOOTBALL<\/strong><\/h3><p>Derek McInnes has said Ivor Pandur is the best goalkeeper in the country - <em>Scottish Sun<\/em><\/p><p>James Forrest insists Haissem Hassan's return is Martin O'Neill's decision, but says the Celtic squad are keen to see him succeed - <em>Scottish Sun<\/em><\/p> <widget id=\"97\"><\/widget><p>Plus: Celtic hero Peter Grant reckons his old club should have moved to sign Rangers star Tochi Chukwuani - <em>Scottish Sun<\/em><\/p><p>Ex-Rangers winger Oliver Antman is set to leave Anderlecht just six months after leaving Ibrox after being told he is surplus to requirements - <em>Scottish Sun<\/em><\/p><p>Tony Watt is preparing to celebrate his 33rd birthday with contract talks as he looks to finish his career at Partick Thistle - <em>Scottish Sun<\/em><\/p> <widget id=\"104\"><\/widget>"
         },
         {
           "id": "a06",
@@ -1477,7 +1254,7 @@ window.CROSSWORD_VIEW = {
           "published_date": "2026-12-30",
           "published_at": "2026-12-30T13:30:00+05:30",
           "topic": "sports",
-          "body": "Everton were the better team as they drew 0-0 with a lacklustre Manchester City side who had Geronimo Rulli to thank for the point having replaced Gianluigi Donnarumma. <p>Rulli was making his Premier League debut in place of the Italian, who finally paid the price for his poor form by being dropped, and the goalkeeper was City's best player on the night. Everton had lost three in a row but looked like a team full of confidence.</p><p>The point moves David Moyes' side up a place to 13th but Enzo Maresca will be less enthused by a draw that means his City side missed the chance to move within one of Premier League leaders Arsenal. They are three points behind having played a game more.</p><ul><li><strong><a href=\"https://www.skysports.com/football/everton-vs-man-city/live/4754546859224670232\">As it happened</a> | <a href=\"https://www.skysports.com/football/everton-vs-man-city/teams/4754546859224670232\">Teams</a> | <a href=\"https://www.skysports.com/football/everton-vs-man-city/stats/4754546859224670232\">Stats</a></strong></li><li><strong><a href=\"https://www.skysports.com/football/news/11661/13565655/live-premier-league-table-2026-27-season-standings\">Live Premier League table</a> | <a href=\"https://qrcode.skysports.com/skysports/PLHLmatchreports\">Watch FREE PL highlights</a></strong></li><li><strong>Got Sky? <a href=\"https://qrcode.skysports.com/skysports/WatchPremarticles\" target=\"_blank\">Watch Premier League games LIVE on your phone</a>📱</strong></li><li><strong>No Sky? <a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink%5C%5C\">Get Sky Sports</a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink%5C%5C\">stream with no contract on NOW</a> 📺</strong></li></ul><widget id=\"6\"></widget> <widget id=\"7\"></widget><p>Moyes had responded to the home defeat to Sunderland on Boxing Day by changing five of the line-up, bringing in Charly Alcaraz for his first start of the season as Thierno Barry was benched. The fresh legs helped Everton unsettle City and get the crowd behind them.</p><p>Erling Haaland was aiming to become only the second player in Premier League history to score in six games in a calendar month, but he managed only one touch inside the penalty area in the first 45 minutes as Everton swarmed all over City.</p><p>The Toffees have scored fewer first-half goals than any other side in the Premier League this season, but they came desperately close to adding to that meagre tally of five in this one. Alcaraz was spectacularly denied by Rulli and Kiernan Dewsbury-Hall hit the crossbar.</p><p>Some calamitous defending by the home side did allow Haaland to get a shot at goal early in the second half, but James Tarkowski was there to nod off the line, and the pattern of the game continued until the end as City had no answer to Everton's high pressing.</p><p>All that was lacking for the home side was the finish but Moyes avoided losing four Premier League games on the bounce as Everton boss for the first time in over two decades. This much-improved effort was encouraging. For Maresca, the sluggishness will be a concern.</p><h3>Moyes: Unfortunate not to win</h3><p><em><strong>Everton</strong> manager <strong>David Moyes</strong> speaking to Sky Sports:</em></p><p>\"Very good performance, they worked incredibly hard. Very unfortunate not to take three points tonight. We've kept a clean sheet, which is important to us as well. Against Man City that isn't an easy task. The goalkeeper makes a brilliant save to deny Charly Alcaraz.</p><p>\"They are a proud bunch of players, they want to play well, they weren't enjoying the feeling of not playing well. We've all got to do much better and tonight we did do. We gave Thierno Barry a rest during this busy period. The boys who came in did really well.\"</p><h3>Maresca: Rulli is going to help us</h3><p><em><strong>Man City</strong> head coach <strong>Enzo Maresca</strong> speaking to Sky Sports:</em></p><p>\"We expected a tough game. It's difficult to find space. When we're not able to win, it's important not to lose. When you play every three days it's hard to manage the performance.</p><p>\"They are always well organised. We didn't create a lot. It was difficult. We tried our best.\"</p><p><em>On the goalkeeper change</em>: \"Absolutely, he was good. But we knew that. The reason he was here with us is because we know he's a good 'keeper. And when we need him, he's going to help us. He's happy. We are happy for him. He's ready.\"</p><p><em>On if he is going to start vs Spurs</em>: \"It's too early. We're going to see.\"</p><h3>The key moments from Hill Dickinson Stadium</h3><ul><li>28: <strong>DOUBLE SAVE!</strong> Rulli denies Everton twice in seconds.</li><li>42: <strong>CROSSBAR!</strong> Dewsbury-Hall strikes the frame of the goal.</li><li>49: <strong>OFF THE LINE!</strong> Haaland's shot is cleared by Tarkowski.</li></ul><h3>Analysis: How Everton's energy unsettled Man City</h3><p>Everton's lack of squad depth has been a theme of their season with Barry starting every single game in all competitions until this draw with Manchester City. Perhaps the rotation could have come earlier from Moyes on this evidence.</p><p>The Everton boss praised Alcaraz, in for his first start of the season, and Brennan Johnson, who led the line instead of Barry. \"Probably the ones who come to my mind are the likes of Charly and Brennan. I thought they gave us more energy,\" said Moyes.</p><p>\"I thought they were enthusiastic about how they played. I thought our pressing was much better.\" He added: \"Maybe the team needed freshening up. Maybe there are a few who have not got any competition for their jersey and found it too easy to get selected.\"</p> <widget id=\"9\"></widget><p>Everton won the ball in the final third on 10 occasions, a figure they haven't beaten in any Premier League game this season. It was also four more times than City have lost the ball before in their defensive third under Maresca.</p><p>\"We got aft"
+          "body": "Everton were the better team as they drew 0-0 with a lacklustre Manchester City side who had Geronimo Rulli to thank for the point having replaced Gianluigi Donnarumma. <p>Rulli was making his Premier League debut in place of the Italian, who finally paid the price for his poor form by being dropped, and the goalkeeper was City's best player on the night. Everton had lost three in a row but looked like a team full of confidence.<\/p><p>The point moves David Moyes' side up a place to 13th but Enzo Maresca will be less enthused by a draw that means his City side missed the chance to move within one of Premier League leaders Arsenal. They are three points behind having played a game more.<\/p><ul><li><strong><a href=\"https://www.skysports.com/football/everton-vs-man-city/live/4754546859224670232\">As it happened<\/a> | <a href=\"https://www.skysports.com/football/everton-vs-man-city/teams/4754546859224670232\">Teams<\/a> | <a href=\"https://www.skysports.com/football/everton-vs-man-city/stats/4754546859224670232\">Stats<\/a><\/strong><\/li><li><strong><a href=\"https://www.skysports.com/football/news/11661/13565655/live-premier-league-table-2026-27-season-standings\">Live Premier League table<\/a> | <a href=\"https://qrcode.skysports.com/skysports/PLHLmatchreports\">Watch FREE PL highlights<\/a><\/strong><\/li><li><strong>Got Sky? <a href=\"https://qrcode.skysports.com/skysports/WatchPremarticles\" target=\"_blank\">Watch Premier League games LIVE on your phone<\/a>📱<\/strong><\/li><li><strong>No Sky? <a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink%5C%5C\">Get Sky Sports<\/a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink%5C%5C\">stream with no contract on NOW<\/a> 📺<\/strong><\/li><\/ul><widget id=\"6\"><\/widget> <widget id=\"7\"><\/widget><p>Moyes had responded to the home defeat to Sunderland on Boxing Day by changing five of the line-up, bringing in Charly Alcaraz for his first start of the season as Thierno Barry was benched. The fresh legs helped Everton unsettle City and get the crowd behind them.<\/p><p>Erling Haaland was aiming to become only the second player in Premier League history to score in six games in a calendar month, but he managed only one touch inside the penalty area in the first 45 minutes as Everton swarmed all over City.<\/p><p>The Toffees have scored fewer first-half goals than any other side in the Premier League this season, but they came desperately close to adding to that meagre tally of five in this one. Alcaraz was spectacularly denied by Rulli and Kiernan Dewsbury-Hall hit the crossbar.<\/p><p>Some calamitous defending by the home side did allow Haaland to get a shot at goal early in the second half, but James Tarkowski was there to nod off the line, and the pattern of the game continued until the end as City had no answer to Everton's high pressing.<\/p><p>All that was lacking for the home side was the finish but Moyes avoided losing four Premier League games on the bounce as Everton boss for the first time in over two decades. This much-improved effort was encouraging. For Maresca, the sluggishness will be a concern.<\/p><h3>Moyes: Unfortunate not to win<\/h3><p><em><strong>Everton<\/strong> manager <strong>David Moyes<\/strong> speaking to Sky Sports:<\/em><\/p><p>\"Very good performance, they worked incredibly hard. Very unfortunate not to take three points tonight. We've kept a clean sheet, which is important to us as well. Against Man City that isn't an easy task. The goalkeeper makes a brilliant save to deny Charly Alcaraz.<\/p><p>\"They are a proud bunch of players, they want to play well, they weren't enjoying the feeling of not playing well. We've all got to do much better and tonight we did do. We gave Thierno Barry a rest during this busy period. The boys who came in did really well.\"<\/p><h3>Maresca: Rulli is going to help us<\/h3><p><em><strong>Man City<\/strong> head coach <strong>Enzo Maresca<\/strong> speaking to Sky Sports:<\/em><\/p><p>\"We expected a tough game. It's difficult to find space. When we're not able to win, it's important not to lose. When you play every three days it's hard to manage the performance.<\/p><p>\"They are always well organised. We didn't create a lot. It was difficult. We tried our best.\"<\/p><p><em>On the goalkeeper change<\/em>: \"Absolutely, he was good. But we knew that. The reason he was here with us is because we know he's a good 'keeper. And when we need him, he's going to help us. He's happy. We are happy for him. He's ready.\"<\/p><p><em>On if he is going to start vs Spurs<\/em>: \"It's too early. We're going to see.\"<\/p><h3>The key moments from Hill Dickinson Stadium<\/h3><ul><li>28: <strong>DOUBLE SAVE!<\/strong> Rulli denies Everton twice in seconds.<\/li><li>42: <strong>CROSSBAR!<\/strong> Dewsbury-Hall strikes the frame of the goal.<\/li><li>49: <strong>OFF THE LINE!<\/strong> Haaland's shot is cleared by Tarkowski.<\/li><\/ul><h3>Analysis: How Everton's energy unsettled Man City<\/h3><p>Everton's lack of squad depth has been a theme of their season with Barry starting every single game in all competitions until this draw with Manchester City. Perhaps the rotation could have come earlier from Moyes on this evidence.<\/p><p>The Everton boss praised Alcaraz, in for his first start of the season, and Brennan Johnson, who led the line instead of Barry. \"Probably the ones who come to my mind are the likes of Charly and Brennan. I thought they gave us more energy,\" said Moyes.<\/p><p>\"I thought they were enthusiastic about how they played. I thought our pressing was much better.\" He added: \"Maybe the team needed freshening up. Maybe there are a few who have not got any competition for their jersey and found it too easy to get selected.\"<\/p> <widget id=\"9\"><\/widget><p>Everton won the ball in the final third on 10 occasions, a figure they haven't beaten in any Premier League game this season. It was also four more times than City have lost the ball before in their defensive third under Maresca.<\/p><p>\"We got aft"
         },
         {
           "id": "a05",
@@ -1703,7 +1480,7 @@ window.CROSSWORD_VIEW = {
           "published_date": "2026-12-31",
           "published_at": "2026-12-31T04:24:43+05:30",
           "topic": "sports",
-          "body": "Lorenzo Musetti downed Novak Djokovic and bagged himself a huge payday as he took another big-name scalp to win the Six Kings Slam exhibition event in Riyadh. <p>The 24-year-old owed his place in the lucrative exhibition line-up due to injuries elsewhere but followed in the footsteps of fellow Italian Jannik Sinner, who had won both previous editions, with a 6-2 5-7 7-6 (7-4) success over 24-time Grand Slam winner Djokovic.</p><ul><li><strong>Keep track of the <a href=\"https://www.skysports.com/watch/tennis-on-sky\">full tennis schedule live on Sky Sports</a></strong></li><li><a href=\"https://qrcode.skysports.com/skysports/ContentPromo\" target=\"_blank\"><strong>Download Sky Sports app for analysis, news and video</strong></a> 📺</li><li><strong>Not got Sky? </strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>Latest Sky Sports deals</strong></a><strong> or </strong><a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>stream with no contract on NOW</strong></a>📱</li></ul><p>Each of the six players to feature took home £1,171,553 simply for competing at the event, while the overall winner earned £4,686,210.</p><p>Musetti, who also received a golden tennis racket worth an additional £500,000, is a former French Open and Wimbledon semi-finalist and won his third Davis Cup earlier this year. The world No 27 had already beaten Daniil Medvedev and Carlos Alcaraz on his way to the final.</p><p>At one stage, he looked to be cruising to victory, breaking from 0-40 down in the opening game before overpowering Djokovic to take the first set comfortably.</p><p>Musetti broke again at the start of the second set and found himself serving for the match at 5-3, only for Djokovic to produce a stirring comeback, winning five games in a row to level the contest.</p><p>The pair traded winners in an increasingly demanding encounter, exchanging breaks in the deciding set before heading into a tie-break, where Musetti found another gear.</p><p>Djokovic, whose injury problems have restricted him to just one tour-level title at the China Open this year, had won 10 of their previous 11 meetings.</p><p>\"I came here as an underdog. Tonight [Wednesday] I played the best tennis of my life, especially the first two sets,\" Musetti told Netflix.</p><p>\"I take him [Djokovic] as an inspiration for next season. I'm not a guy who likes to make predictions; you have to create your own future. He's someone I've faced many times and the score speaks for itself - we are 10-1 to this guy. I learn so much playing against him.\"</p><p>Djokovic added: \"Wherever I play, whatever I play in, I always try and leave it all out there. We almost played three hours; it felt like a Grand Slam final, to be honest. He played some terrific tennis, particularly when it mattered.\"</p><p>Earlier, Alcaraz defeated world No 1 Alexander Zverev 6-3, 6-1 to secure third place at the exhibition.</p><p>The Spaniard broke at 4-3 in the opening set and won nine of the last 10 games to wrap up victory in 49 minutes. He converted all four break points and saved the only one he faced.</p><p><a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>Stream tennis with no contract on NOW</strong></a> <strong>and the <a href=\"https://www.skysports.com/football/news/11677/12572660/download-the-sky-sports-app-premier-league-goals-f1-race-control-and-more-at-your-fingertips\">Sky Sports App</a>. You can watch the United Cup returning in January - live on Sky Sports Tennis.</strong></p>"
+          "body": "Lorenzo Musetti downed Novak Djokovic and bagged himself a huge payday as he took another big-name scalp to win the Six Kings Slam exhibition event in Riyadh. <p>The 24-year-old owed his place in the lucrative exhibition line-up due to injuries elsewhere but followed in the footsteps of fellow Italian Jannik Sinner, who had won both previous editions, with a 6-2 5-7 7-6 (7-4) success over 24-time Grand Slam winner Djokovic.<\/p><ul><li><strong>Keep track of the <a href=\"https://www.skysports.com/watch/tennis-on-sky\">full tennis schedule live on Sky Sports<\/a><\/strong><\/li><li><a href=\"https://qrcode.skysports.com/skysports/ContentPromo\" target=\"_blank\"><strong>Download Sky Sports app for analysis, news and video<\/strong><\/a> 📺<\/li><li><strong>Not got Sky? <\/strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>Latest Sky Sports deals<\/strong><\/a><strong> or <\/strong><a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>stream with no contract on NOW<\/strong><\/a>📱<\/li><\/ul><p>Each of the six players to feature took home £1,171,553 simply for competing at the event, while the overall winner earned £4,686,210.<\/p><p>Musetti, who also received a golden tennis racket worth an additional £500,000, is a former French Open and Wimbledon semi-finalist and won his third Davis Cup earlier this year. The world No 27 had already beaten Daniil Medvedev and Carlos Alcaraz on his way to the final.<\/p><p>At one stage, he looked to be cruising to victory, breaking from 0-40 down in the opening game before overpowering Djokovic to take the first set comfortably.<\/p><p>Musetti broke again at the start of the second set and found himself serving for the match at 5-3, only for Djokovic to produce a stirring comeback, winning five games in a row to level the contest.<\/p><p>The pair traded winners in an increasingly demanding encounter, exchanging breaks in the deciding set before heading into a tie-break, where Musetti found another gear.<\/p><p>Djokovic, whose injury problems have restricted him to just one tour-level title at the China Open this year, had won 10 of their previous 11 meetings.<\/p><p>\"I came here as an underdog. Tonight [Wednesday] I played the best tennis of my life, especially the first two sets,\" Musetti told Netflix.<\/p><p>\"I take him [Djokovic] as an inspiration for next season. I'm not a guy who likes to make predictions; you have to create your own future. He's someone I've faced many times and the score speaks for itself - we are 10-1 to this guy. I learn so much playing against him.\"<\/p><p>Djokovic added: \"Wherever I play, whatever I play in, I always try and leave it all out there. We almost played three hours; it felt like a Grand Slam final, to be honest. He played some terrific tennis, particularly when it mattered.\"<\/p><p>Earlier, Alcaraz defeated world No 1 Alexander Zverev 6-3, 6-1 to secure third place at the exhibition.<\/p><p>The Spaniard broke at 4-3 in the opening set and won nine of the last 10 games to wrap up victory in 49 minutes. He converted all four break points and saved the only one he faced.<\/p><p><a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>Stream tennis with no contract on NOW<\/strong><\/a> <strong>and the <a href=\"https://www.skysports.com/football/news/11677/12572660/download-the-sky-sports-app-premier-league-goals-f1-race-control-and-more-at-your-fingertips\">Sky Sports App<\/a>. You can watch the United Cup returning in January - live on Sky Sports Tennis.<\/strong><\/p>"
         },
         {
           "id": "a03",
@@ -1763,7 +1540,7 @@ window.CROSSWORD_VIEW = {
           "published_date": "2026-12-31",
           "published_at": "2026-12-31T20:28:46+05:30",
           "topic": "sports",
-          "body": "2027 promises to be one of the biggest sporting years yet! Can Team Europe defend the Ryder Cup, will Arsenal win back-to-back Premier Legue titles, and who will be crowned Formula 1 World Champion? Here are the top storylines to follow… <h3>Can Arsenal retain their title - and conquer Europe?</h3><p>With a six-point lead at the top of the Premier League heading into 2027, Arsenal remain in pole position to claim a second successive title after breaking a 22-year duck in 2026.</p><p>There is more to the story, though. Amidst the hectic festive schedule, Mikel Arteta's side have won just three of their last 10 games in all competitions, drawing six and suffering a damaging 4-2 loss to Real Madrid at the Emirates.</p><ul><li><a href=\"https://qrcode.skysports.com/skysports/WatchGolfApp\" target=\"_blank\">Got Sky? Watch live sport in 2027 on the Sky Sports app</a></li><li><strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Not got Sky? Latest Sky Sports deals</a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW</a></strong></li></ul><widget id=\"3\"></widget><p>Performances like the one against Mourinho's men cast some doubt over their ability to surpass the final frontier and win the Champions League. Gunners fans will need no reminding of their painful penalty-shootout loss to Paris Saint-Germain, and becoming the second team in the capital to conquer Europe will be close to the top of their 2027 wishlist.</p><p>A decision on Manchester City's sanctions, now expected in January, could have huge implications on any potential title race should they include a significant points deduction, leaving Arsenal firmly in the driving seat to retain their status as champions - but it remains to be seen whether their level of domestic success can be translated into continental silverware.</p><p>City deny any wrongdoing and have appealed against the independent Premier League commission's findings.</p><h3>British and Irish Lions Women to embark on historic first tour</h3> <widget id=\"2\"></widget><p>It is gearing up to be a historic year for women's rugby union, with the British and Irish Lions Women set to embark on their first-ever tour.</p><p>The Lions will travel to face six-time world champions New Zealand in September for a three-Test series in what is set to be an exhibition of some of the best talents on the planet.</p><p>As part of the build-up to the tour, the Lions will face off against France in their first-ever fixture at Cardiff's Principality Stadium on August 27.</p><p>They will then travel to New Zealand and will also play two midweek matches against a Black Ferns XV and an Invitational XV, amid their Test matches against New Zealand, with the first Test commencing on September 11.</p> <widget id=\"28\"></widget><p>The hosts will pose a big challenge for the Lions, and are stacked with star names, including World Rugby Women's Player of the Year, Kaipo Olsen-Baker, as well as flying winger Ayesha Leti-I'Iga and playmaker Sylvia Brunt.</p><p>Yapp is yet to select her side, but it will no doubt be stacked with star names from the Northern Hemisphere and defending Women's Six Nations champions England are set to be well represented.</p><p>Watch the inaugural British and Irish Lions Women's Tour <em><a href=\"http://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">live on </a><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Sky Sports</a>.</em></p><h3>Can a revamped England under Root take back the Ashes?</h3> <widget id=\"4\"></widget><p>January 2026 saw England's Test side hit a low, returning home with their tails between their legs after a 4-1 away Ashes drubbing at the hands of the Old Enemy.</p><p>But just under a year later, the prospects look rather different. The new leadership of returning captain Joe Root and head coach Stephen Fleming has appeared to reinvigorate the side, as England sauntered to a 3-0 series win against an admittedly weak Pakistan side.</p><p>England have since got off to a flying start in their three-Test series against South Africa, going 1-0 up in the series, but questions still remain over their ability to adapt to different conditions after they were thrashed by the Proteas in the second Test. You can watch the deciding third Test<em> <a href=\"http://Will Mauricio Pochettino save Manchester United? 2026 came to a humiliating end for one of England's most historic clubs, with Manchester United claiming the spot of Premier League basement boys on Christmas Day. Mauricio Pochettino's men may since have claimed one/two wins against Nottingham Forest/and Sunderland to lift them off bottom - three/six points that may well prove vital in the battle to stay in the Premier League - but they have done little to restore order at a club in crisis. Should the Argentine coach steer his side away from the drop zone, focus will return to the club's long-term goal of competing for silverware on all fronts. Having conceded 35 goals and managed only a single Premier League clean sheet, with a midfield that has largely struggled to compete physically with opposition and an attack that has largely featured without a recognised striker, that goal feels a long way off. When he joined the club in July 2024 Man Utd CEO Omar Berrada proposed 'Project 150' - a plan to bring the men's and women's league titles to Old Trafford by 2028. Should they come anywhere close to that aim, building good foundations - and, first and foremost, avoiding relegation - in 2027 is vital.\">live on Sky Sports Cricket on January 3</a>.</em></p> <widget id=\"24\"></widget><p>Joe Root's side will then face an Australia side at the end of a nine-month Test odyssey which will have featured challenging series against South Africa, New Zealand, and India, amidst the recurring drama of Sandpapergate.</p><p>Australia have not won an away Ashes for what will be 26 years, while England ha"
+          "body": "2027 promises to be one of the biggest sporting years yet! Can Team Europe defend the Ryder Cup, will Arsenal win back-to-back Premier Legue titles, and who will be crowned Formula 1 World Champion? Here are the top storylines to follow… <h3>Can Arsenal retain their title - and conquer Europe?<\/h3><p>With a six-point lead at the top of the Premier League heading into 2027, Arsenal remain in pole position to claim a second successive title after breaking a 22-year duck in 2026.<\/p><p>There is more to the story, though. Amidst the hectic festive schedule, Mikel Arteta's side have won just three of their last 10 games in all competitions, drawing six and suffering a damaging 4-2 loss to Real Madrid at the Emirates.<\/p><ul><li><a href=\"https://qrcode.skysports.com/skysports/WatchGolfApp\" target=\"_blank\">Got Sky? Watch live sport in 2027 on the Sky Sports app<\/a><\/li><li><strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Not got Sky? Latest Sky Sports deals<\/a> or <a href=\"http://www.nowtv.com/membership/watch-sky-sports?DCMP=ilc_skysports_nc_articlelink\">stream contract-free with NOW<\/a><\/strong><\/li><\/ul><widget id=\"3\"><\/widget><p>Performances like the one against Mourinho's men cast some doubt over their ability to surpass the final frontier and win the Champions League. Gunners fans will need no reminding of their painful penalty-shootout loss to Paris Saint-Germain, and becoming the second team in the capital to conquer Europe will be close to the top of their 2027 wishlist.<\/p><p>A decision on Manchester City's sanctions, now expected in January, could have huge implications on any potential title race should they include a significant points deduction, leaving Arsenal firmly in the driving seat to retain their status as champions - but it remains to be seen whether their level of domestic success can be translated into continental silverware.<\/p><p>City deny any wrongdoing and have appealed against the independent Premier League commission's findings.<\/p><h3>British and Irish Lions Women to embark on historic first tour<\/h3> <widget id=\"2\"><\/widget><p>It is gearing up to be a historic year for women's rugby union, with the British and Irish Lions Women set to embark on their first-ever tour.<\/p><p>The Lions will travel to face six-time world champions New Zealand in September for a three-Test series in what is set to be an exhibition of some of the best talents on the planet.<\/p><p>As part of the build-up to the tour, the Lions will face off against France in their first-ever fixture at Cardiff's Principality Stadium on August 27.<\/p><p>They will then travel to New Zealand and will also play two midweek matches against a Black Ferns XV and an Invitational XV, amid their Test matches against New Zealand, with the first Test commencing on September 11.<\/p> <widget id=\"28\"><\/widget><p>The hosts will pose a big challenge for the Lions, and are stacked with star names, including World Rugby Women's Player of the Year, Kaipo Olsen-Baker, as well as flying winger Ayesha Leti-I'Iga and playmaker Sylvia Brunt.<\/p><p>Yapp is yet to select her side, but it will no doubt be stacked with star names from the Northern Hemisphere and defending Women's Six Nations champions England are set to be well represented.<\/p><p>Watch the inaugural British and Irish Lions Women's Tour <em><a href=\"http://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">live on <\/a><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\">Sky Sports<\/a>.<\/em><\/p><h3>Can a revamped England under Root take back the Ashes?<\/h3> <widget id=\"4\"><\/widget><p>January 2026 saw England's Test side hit a low, returning home with their tails between their legs after a 4-1 away Ashes drubbing at the hands of the Old Enemy.<\/p><p>But just under a year later, the prospects look rather different. The new leadership of returning captain Joe Root and head coach Stephen Fleming has appeared to reinvigorate the side, as England sauntered to a 3-0 series win against an admittedly weak Pakistan side.<\/p><p>England have since got off to a flying start in their three-Test series against South Africa, going 1-0 up in the series, but questions still remain over their ability to adapt to different conditions after they were thrashed by the Proteas in the second Test. You can watch the deciding third Test<em> <a href=\"http://Will Mauricio Pochettino save Manchester United? 2026 came to a humiliating end for one of England's most historic clubs, with Manchester United claiming the spot of Premier League basement boys on Christmas Day. Mauricio Pochettino's men may since have claimed one/two wins against Nottingham Forest/and Sunderland to lift them off bottom - three/six points that may well prove vital in the battle to stay in the Premier League - but they have done little to restore order at a club in crisis. Should the Argentine coach steer his side away from the drop zone, focus will return to the club's long-term goal of competing for silverware on all fronts. Having conceded 35 goals and managed only a single Premier League clean sheet, with a midfield that has largely struggled to compete physically with opposition and an attack that has largely featured without a recognised striker, that goal feels a long way off. When he joined the club in July 2024 Man Utd CEO Omar Berrada proposed 'Project 150' - a plan to bring the men's and women's league titles to Old Trafford by 2028. Should they come anywhere close to that aim, building good foundations - and, first and foremost, avoiding relegation - in 2027 is vital.\">live on Sky Sports Cricket on January 3<\/a>.<\/em><\/p> <widget id=\"24\"><\/widget><p>Joe Root's side will then face an Australia side at the end of a nine-month Test odyssey which will have featured challenging series against South Africa, New Zealand, and India, amidst the recurring drama of Sandpapergate.<\/p><p>Australia have not won an away Ashes for what will be 26 years, while England ha"
         },
         {
           "id": "a09",
@@ -1979,7 +1756,7 @@ window.CROSSWORD_VIEW = {
           "published_date": "2027-01-01",
           "published_at": "2027-01-01T23:12:11+05:30",
           "topic": "sports",
-          "body": "For the first time, Sky Sports will show all 108 EFL matches from the Sky Bet Championship, League One, and League Two exclusively live across three complete rounds of fixtures, running from Boxing Day to Saturday, January 2 2027. <p>The landmark EFL offering forms part of an unrivalled line-up of live sport on Sky Sports and NOW, running from Christmas Day through to Sunday January 3. Fans can look forward to a packed programme featuring football, cricket, darts, NFL, NBA, golf and tennis.</p><p>Sky customers can watch up to four live Sky Sports events simultaneously on one screen via <em>Your Multiview</em>, providing greater flexibility to stay across the action from multiple sports.</p><ul><li><strong>Got Sky? </strong><a href=\"https://qrcode.skysports.com/skysports/WatchPremarticles\" target=\"_blank\"><strong>Watch games LIVE on your phone</strong></a>📱</li><li><strong>Not got Sky? </strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>Latest Sky Sports deals</strong></a><strong> or </strong><a href=\"https://www.nowtv.com/membership/watch-sky-sports/football/premier-league?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>stream with no contract</strong></a>📺</li></ul><h2>Live sport on Sky Sports over Christmas and New Year</h2><h3><strong>New Year's Day - Friday January 1, 2027</strong></h3><p><strong>Premier League</strong></p><p>Leeds United v Everton, Sky Sports Main Event; Sky Sports Premier League; Sky Sports+ (Stream), 19:30</p><p><strong>Championship</strong></p><p>Millwall v Wolverhampton Wanderers, Sky Sports Football, 12:00<br />Birmingham City v Portsmouth, Sky Sports+ (Stream), 15:00<br />Bristol City v West Ham United, Sky Sports+ (Stream), 15:00<br />Derby County v Blackburn Rovers, Sky Sports+ (Stream), 15:00<br />Middlesbrough v Preston North End, Sky Sports+ (Stream), 15:00<br />Norwich City v Lincoln City, Sky Sports+ (Stream), 15:00<br />Southampton v Cardiff City, Sky Sports+ (Stream), 15:00<br />Swansea City v Charlton Athletic, Sky Sports+ (Stream), 15:00<br />Wrexham v Bolton Wanderers, Sky Sports+ (Stream), 15:00<br />Watford v Queens Park Rangers, Sky Sports+ (Stream), 15:00<br />West Bromwich Albion v Stoke City, Sky Sports+ (Stream), 15:00<br />Burnley v Sheffield United, Sky Sports Football; Sky Sports Main Event, 17:15</p><p><strong>League One</strong></p><p>AFC Wimbledon v Peterborough United, Sky Sports+ (Stream), 15:00<br />Barnsley v Notts County, Sky Sports+ (Stream), 15:00<br />Blackpool v Doncaster Rovers, Sky Sports+ (Stream), 15:00<br />Bromley v Stevenage, Sky Sports+ (Stream), 15:00<br />Leyton Orient v Oxford United, Sky Sports+ (Stream), 15:00<br />Reading v Milton Keynes Dons, Sky Sports+ (Stream), 15:00<br />Sheffield Wednesday v Huddersfield Town, Sky Sports+ (Stream), 15:00<br />Wigan Athletic v Bradford City, Sky Sports+ (Stream), 15:00<br />Wycombe Wanderers v Leicester City, Sky Sports+ (Stream), 15:00</p><p><strong>League Two</strong></p><p>Accrington Stanley v Shrewsbury Town, Sky Sports Football; Sky Sports+ (Stream), 14:45<br />Colchester United v Rotherham United, Sky Sports+ (Stream), 15:00<br />Crewe Alexandra v Oldham Athletic, Sky Sports+ (Stream), 15:00<br />Grimsby Town v Tranmere Rovers, Sky Sports+ (Stream), 15:00<br />Newport County v Barnet, Sky Sports+ (Stream), 15:00<br />Port Vale v Fleetwood Town, Sky Sports+ (Stream), 15:00<br />Rochdale v Chesterfield, Sky Sports+ (Stream), 15:00<br />Swindon Town v Crawley Town, Sky Sports+ (Stream), 15:00<br />Walsall v Cheltenham Town, Sky Sports+ (Stream), 15:00<br />York City v Salford City, Sky Sports+ (Stream), 15:00</p><p><strong>Darts</strong></p><p>World Darts Championship - Day 18, Quarter-Final session 1, Sky Sports Darts; Sky Sports Main Event, 12:30<br />World Darts Championship - Day 18, Quarter-Final session 2, Sky Sports Darts; Sky Sports Main Event; Sky Sports+, 19:00</p><p><strong>Tennis</strong></p><p>United Cup, RAC Arena, Sky Sports+ (Stream), 02:00<br />United Cup, Ken Rosewall Arena, Sky Sports+ (Stream), 23:30</p><p><strong>Cricket</strong></p><p>Big Bash League: Brisbane Heat v Hobart Hurricanes, Sky Sports+ (Stream), 08:10</p><h3><strong>Saturday January 2, 2027</strong></h3><p><strong>Premier League</strong></p><p>Bournemouth v Aston Villa, Sky Sports Main Event, Sky Sports Premier League, Sky Sports+ (Stream), 17:30</p><p><strong>League One</strong></p><p>Cambridge United v Mansfield Town, Sky Sports+ (Stream), 15:00<br />Plymouth Argyle v Luton Town, Sky Sports+, 15:00<br />Stockport County v Burton Albion, Sky Sports+ (Stream), 15:00<br />Gillingham v Exeter City, Sky Sports+ (Stream), 15:00</p><p><strong>League Two</strong></p><p>Northampton Town v Bristol Rovers, Sky Sports+ (Stream), 15:00</p><p><strong>Scottish Premiership</strong></p><p>Dundee v Dundee United, Sky Sports Main Event, Sky Sports Football, 12:30</p><p><strong>Darts</strong></p><p>World Darts Championship 2027 - Day 19, Sky Sports Darts, Sky Sports Main Event, 19:30</p><p><strong>Cricket</strong></p><p>Big Bash League: Sydney Thunder v Perth Scorchers, Sky Sports Cricket, 08:15</p><p><strong>Tennis</strong></p><p>United Cup, RAC Arena, Sky Sports+ (Stream), 02:00<br />United Cup, Ken Rosewall Arena, Sky Sports+ (Stream), 23:30</p><p><strong>NBA</strong></p><p>Cleveland Cavaliers @ Charlotte Hornets, NBA, Sky Sports+, Sky Sports+ (Stream), 18:00</p><h3><strong>Sunday January 3, 2027</strong></h3><p><strong>Premier League</strong></p><p>Chelsea v Newcastle United, Sky Sports Main Event, Sky Sports Premier League, Sky Sports+ (Stream), 14:00<br />Manchester City v Tottenham Hotspur, Sky Sports Main Event, Sky Sports Premier League, Sky Sports+ (Stream), 16:30</p><p><strong>Scottish Premiership</strong></p><p>Rangers v Celtic, Sky Sports Main Event, Sky Sports Football, 12:00</p><p><strong>Darts</strong></p><p>World Darts Championship 2027 - Day 20 Final, Sky Sports Darts, Sky Sports Main Event, 19:30</p><p><strong>Cricket</str"
+          "body": "For the first time, Sky Sports will show all 108 EFL matches from the Sky Bet Championship, League One, and League Two exclusively live across three complete rounds of fixtures, running from Boxing Day to Saturday, January 2 2027. <p>The landmark EFL offering forms part of an unrivalled line-up of live sport on Sky Sports and NOW, running from Christmas Day through to Sunday January 3. Fans can look forward to a packed programme featuring football, cricket, darts, NFL, NBA, golf and tennis.<\/p><p>Sky customers can watch up to four live Sky Sports events simultaneously on one screen via <em>Your Multiview<\/em>, providing greater flexibility to stay across the action from multiple sports.<\/p><ul><li><strong>Got Sky? <\/strong><a href=\"https://qrcode.skysports.com/skysports/WatchPremarticles\" target=\"_blank\"><strong>Watch games LIVE on your phone<\/strong><\/a>📱<\/li><li><strong>Not got Sky? <\/strong><a href=\"https://www.sky.com/tv/sports?dcmp=Ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>Latest Sky Sports deals<\/strong><\/a><strong> or <\/strong><a href=\"https://www.nowtv.com/membership/watch-sky-sports/football/premier-league?DCMP=ilc_skysports_nc_articlelink\" target=\"_blank\"><strong>stream with no contract<\/strong><\/a>📺<\/li><\/ul><h2>Live sport on Sky Sports over Christmas and New Year<\/h2><h3><strong>New Year's Day - Friday January 1, 2027<\/strong><\/h3><p><strong>Premier League<\/strong><\/p><p>Leeds United v Everton, Sky Sports Main Event; Sky Sports Premier League; Sky Sports+ (Stream), 19:30<\/p><p><strong>Championship<\/strong><\/p><p>Millwall v Wolverhampton Wanderers, Sky Sports Football, 12:00<br />Birmingham City v Portsmouth, Sky Sports+ (Stream), 15:00<br />Bristol City v West Ham United, Sky Sports+ (Stream), 15:00<br />Derby County v Blackburn Rovers, Sky Sports+ (Stream), 15:00<br />Middlesbrough v Preston North End, Sky Sports+ (Stream), 15:00<br />Norwich City v Lincoln City, Sky Sports+ (Stream), 15:00<br />Southampton v Cardiff City, Sky Sports+ (Stream), 15:00<br />Swansea City v Charlton Athletic, Sky Sports+ (Stream), 15:00<br />Wrexham v Bolton Wanderers, Sky Sports+ (Stream), 15:00<br />Watford v Queens Park Rangers, Sky Sports+ (Stream), 15:00<br />West Bromwich Albion v Stoke City, Sky Sports+ (Stream), 15:00<br />Burnley v Sheffield United, Sky Sports Football; Sky Sports Main Event, 17:15<\/p><p><strong>League One<\/strong><\/p><p>AFC Wimbledon v Peterborough United, Sky Sports+ (Stream), 15:00<br />Barnsley v Notts County, Sky Sports+ (Stream), 15:00<br />Blackpool v Doncaster Rovers, Sky Sports+ (Stream), 15:00<br />Bromley v Stevenage, Sky Sports+ (Stream), 15:00<br />Leyton Orient v Oxford United, Sky Sports+ (Stream), 15:00<br />Reading v Milton Keynes Dons, Sky Sports+ (Stream), 15:00<br />Sheffield Wednesday v Huddersfield Town, Sky Sports+ (Stream), 15:00<br />Wigan Athletic v Bradford City, Sky Sports+ (Stream), 15:00<br />Wycombe Wanderers v Leicester City, Sky Sports+ (Stream), 15:00<\/p><p><strong>League Two<\/strong><\/p><p>Accrington Stanley v Shrewsbury Town, Sky Sports Football; Sky Sports+ (Stream), 14:45<br />Colchester United v Rotherham United, Sky Sports+ (Stream), 15:00<br />Crewe Alexandra v Oldham Athletic, Sky Sports+ (Stream), 15:00<br />Grimsby Town v Tranmere Rovers, Sky Sports+ (Stream), 15:00<br />Newport County v Barnet, Sky Sports+ (Stream), 15:00<br />Port Vale v Fleetwood Town, Sky Sports+ (Stream), 15:00<br />Rochdale v Chesterfield, Sky Sports+ (Stream), 15:00<br />Swindon Town v Crawley Town, Sky Sports+ (Stream), 15:00<br />Walsall v Cheltenham Town, Sky Sports+ (Stream), 15:00<br />York City v Salford City, Sky Sports+ (Stream), 15:00<\/p><p><strong>Darts<\/strong><\/p><p>World Darts Championship - Day 18, Quarter-Final session 1, Sky Sports Darts; Sky Sports Main Event, 12:30<br />World Darts Championship - Day 18, Quarter-Final session 2, Sky Sports Darts; Sky Sports Main Event; Sky Sports+, 19:00<\/p><p><strong>Tennis<\/strong><\/p><p>United Cup, RAC Arena, Sky Sports+ (Stream), 02:00<br />United Cup, Ken Rosewall Arena, Sky Sports+ (Stream), 23:30<\/p><p><strong>Cricket<\/strong><\/p><p>Big Bash League: Brisbane Heat v Hobart Hurricanes, Sky Sports+ (Stream), 08:10<\/p><h3><strong>Saturday January 2, 2027<\/strong><\/h3><p><strong>Premier League<\/strong><\/p><p>Bournemouth v Aston Villa, Sky Sports Main Event, Sky Sports Premier League, Sky Sports+ (Stream), 17:30<\/p><p><strong>League One<\/strong><\/p><p>Cambridge United v Mansfield Town, Sky Sports+ (Stream), 15:00<br />Plymouth Argyle v Luton Town, Sky Sports+, 15:00<br />Stockport County v Burton Albion, Sky Sports+ (Stream), 15:00<br />Gillingham v Exeter City, Sky Sports+ (Stream), 15:00<\/p><p><strong>League Two<\/strong><\/p><p>Northampton Town v Bristol Rovers, Sky Sports+ (Stream), 15:00<\/p><p><strong>Scottish Premiership<\/strong><\/p><p>Dundee v Dundee United, Sky Sports Main Event, Sky Sports Football, 12:30<\/p><p><strong>Darts<\/strong><\/p><p>World Darts Championship 2027 - Day 19, Sky Sports Darts, Sky Sports Main Event, 19:30<\/p><p><strong>Cricket<\/strong><\/p><p>Big Bash League: Sydney Thunder v Perth Scorchers, Sky Sports Cricket, 08:15<\/p><p><strong>Tennis<\/strong><\/p><p>United Cup, RAC Arena, Sky Sports+ (Stream), 02:00<br />United Cup, Ken Rosewall Arena, Sky Sports+ (Stream), 23:30<\/p><p><strong>NBA<\/strong><\/p><p>Cleveland Cavaliers @ Charlotte Hornets, NBA, Sky Sports+, Sky Sports+ (Stream), 18:00<\/p><h3><strong>Sunday January 3, 2027<\/strong><\/h3><p><strong>Premier League<\/strong><\/p><p>Chelsea v Newcastle United, Sky Sports Main Event, Sky Sports Premier League, Sky Sports+ (Stream), 14:00<br />Manchester City v Tottenham Hotspur, Sky Sports Main Event, Sky Sports Premier League, Sky Sports+ (Stream), 16:30<\/p><p><strong>Scottish Premiership<\/strong><\/p><p>Rangers v Celtic, Sky Sports Main Event, Sky Sports Football, 12:00<\/p><p><strong>Darts<\/strong><\/p><p>World Darts Championship 2027 - Day 20 Final, Sky Sports Darts, Sky Sports Main Event, 19:30<\/p><p><strong>Cricket<\/str"
         },
         {
           "id": "a06",
@@ -2174,40 +1951,528 @@ window.CROSSWORD_VIEW = {
       ]
     }
   },
-  "policy": {
-    "version": 0,
-    "topic_quota": {
-      "sports": 3,
-      "entertainment": 3,
-      "current_affairs": 2
-    },
-    "notes": []
-  },
-  "memory": "# Creator memory\n\nLessons are added after each round by the improver.\n",
-  "rounds": [],
-  "improvement_log": [],
-  "traces": [
+  "runs": [
     {
-      "ts": "2027-01-01T18:58:09.959303+00:00",
-      "round": null,
-      "agent": "smoke",
-      "event": "llm_call",
-      "purpose": "smoke.test",
-      "model": "@cf/openai/gpt-oss-120b",
-      "elapsed_s": 2.02,
-      "usage": {
-        "prompt_tokens": 87,
-        "completion_tokens": 63,
-        "total_tokens": 150,
-        "prompt_tokens_details": {
-          "cached_tokens": 0
+      "run_id": "20270101-185809-experiment-smoke",
+      "kind": "experiment",
+      "name": "Smoke LLM call",
+      "manifest": {
+        "schema": 1,
+        "run_id": "20270101-185809-experiment-smoke",
+        "kind": "experiment",
+        "name": "Smoke LLM call",
+        "started_at": "2027-01-01T18:58:09.959303+00:00",
+        "finished_at": "2027-01-01T19:31:44+00:00",
+        "status": "completed",
+        "model": "@cf/openai/gpt-oss-120b",
+        "base_url_host": "",
+        "git_commit": "f2c2baa",
+        "dates": [],
+        "notes": "Example experiment imported from the legacy smoke trace (runs/traces/llm_calls.jsonl). It records one provider smoke call and has no puzzles or plays.",
+        "summary": {
+          "imported_from": "runs/traces/llm_calls.jsonl",
+          "llm_calls": 1,
+          "model": "@cf/openai/gpt-oss-120b"
         },
-        "neurons": 7.0636186599731445
+        "artifacts": {
+          "config": [
+            "config/config.json",
+            "config/memory_before.md",
+            "config/policy_before.json"
+          ],
+          "news": [],
+          "puzzles": [],
+          "plays": [],
+          "traces": [
+            "traces/events.jsonl",
+            "traces/llm_calls.jsonl"
+          ],
+          "improvement_log": null
+        }
       },
-      "system": "Return only JSON.",
-      "prompt": "Reply with only {\"provider\": \"openai-compatible\", \"ok\": true}",
-      "response": "{\"provider\":\"openai-compatible\",\"ok\":true}",
-      "source_file": "runs/traces/llm_calls.jsonl"
+      "policy": {
+        "version": 0,
+        "topic_quota": {
+          "sports": 3,
+          "entertainment": 3,
+          "current_affairs": 2
+        },
+        "notes": []
+      },
+      "policy_before": {
+        "version": 0,
+        "topic_quota": {
+          "sports": 3,
+          "entertainment": 3,
+          "current_affairs": 2
+        },
+        "notes": []
+      },
+      "policy_after": null,
+      "memory": "# Creator memory\n\nLessons are added after each round by the improver.\n",
+      "memory_before": "# Creator memory\n\nLessons are added after each round by the improver.\n",
+      "config": {
+        "imported_from": "runs/traces/llm_calls.jsonl",
+        "temperature": 0.2,
+        "purpose": "smoke.test"
+      },
+      "prompts": {},
+      "puzzles": [],
+      "plays": [],
+      "rounds": [],
+      "improvement_log": [],
+      "traces": [
+        {
+          "ts": "2027-01-01T18:58:09.959303+00:00",
+          "round": null,
+          "agent": "system",
+          "event": "run.imported",
+          "data": {
+            "source": "runs/traces/llm_calls.jsonl",
+            "records": 1
+          },
+          "source_file": "runs/20270101-185809-experiment-smoke/traces/events.jsonl"
+        },
+        {
+          "ts": "2027-01-01T18:58:09.959303+00:00",
+          "round": null,
+          "agent": "smoke",
+          "event": "llm_call",
+          "purpose": "smoke.test",
+          "model": "@cf/openai/gpt-oss-120b",
+          "elapsed_s": 2.02,
+          "usage": {
+            "prompt_tokens": 87,
+            "completion_tokens": 63,
+            "total_tokens": 150,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "neurons": 7.0636186599731445
+          },
+          "system": "Return only JSON.",
+          "prompt": "Reply with only {\"provider\": \"openai-compatible\", \"ok\": true}",
+          "response": "{\"provider\":\"openai-compatible\",\"ok\":true}",
+          "source_file": "runs/20270101-185809-experiment-smoke/traces/llm_calls.jsonl"
+        }
+      ],
+      "news_dates": [],
+      "files": [
+        {
+          "path": "runs/20270101-185809-experiment-smoke/config/config.json",
+          "bytes": 102
+        },
+        {
+          "path": "runs/20270101-185809-experiment-smoke/config/memory_before.md",
+          "bytes": 70
+        },
+        {
+          "path": "runs/20270101-185809-experiment-smoke/config/policy_before.json",
+          "bytes": 124
+        },
+        {
+          "path": "runs/20270101-185809-experiment-smoke/manifest.json",
+          "bytes": 943
+        },
+        {
+          "path": "runs/20270101-185809-experiment-smoke/traces/events.jsonl",
+          "bytes": 167
+        },
+        {
+          "path": "runs/20270101-185809-experiment-smoke/traces/llm_calls.jsonl",
+          "bytes": 509
+        }
+      ],
+      "legacy": false,
+      "is_sample": false,
+      "path": "runs/20270101-185809-experiment-smoke"
+    },
+    {
+      "run_id": "legacy-traces",
+      "kind": "experiment",
+      "name": "Legacy traces",
+      "manifest": {
+        "schema": 1,
+        "run_id": "legacy-traces",
+        "kind": "experiment",
+        "name": "Legacy traces",
+        "started_at": null,
+        "finished_at": null,
+        "status": "legacy",
+        "model": "",
+        "base_url_host": "",
+        "git_commit": "",
+        "dates": [],
+        "notes": "Collected from the legacy runs/traces/*.jsonl layout.",
+        "summary": {
+          "events": 1
+        },
+        "artifacts": {},
+        "legacy": true
+      },
+      "policy": {},
+      "policy_before": null,
+      "policy_after": null,
+      "memory": "",
+      "memory_before": null,
+      "config": {},
+      "prompts": {},
+      "puzzles": [],
+      "plays": [],
+      "rounds": [],
+      "improvement_log": [],
+      "traces": [
+        {
+          "ts": "2027-01-01T18:58:09.959303+00:00",
+          "round": null,
+          "agent": "smoke",
+          "event": "llm_call",
+          "purpose": "smoke.test",
+          "model": "@cf/openai/gpt-oss-120b",
+          "elapsed_s": 2.02,
+          "usage": {
+            "prompt_tokens": 87,
+            "completion_tokens": 63,
+            "total_tokens": 150,
+            "prompt_tokens_details": {
+              "cached_tokens": 0
+            },
+            "neurons": 7.0636186599731445
+          },
+          "system": "Return only JSON.",
+          "prompt": "Reply with only {\"provider\": \"openai-compatible\", \"ok\": true}",
+          "response": "{\"provider\":\"openai-compatible\",\"ok\":true}",
+          "source_file": "runs/traces/llm_calls.jsonl"
+        }
+      ],
+      "news_dates": [],
+      "files": [
+        {
+          "path": "runs/traces/llm_calls.jsonl",
+          "bytes": 509
+        }
+      ],
+      "legacy": true,
+      "is_sample": false,
+      "path": "runs/traces"
+    },
+    {
+      "run_id": "sample",
+      "kind": "sample",
+      "name": "Sample puzzle",
+      "manifest": {
+        "schema": 1,
+        "run_id": "sample",
+        "kind": "sample",
+        "name": "Sample puzzle",
+        "started_at": null,
+        "finished_at": null,
+        "status": "reference",
+        "model": "",
+        "base_url_host": "",
+        "git_commit": "",
+        "dates": [
+          "2026-12-30"
+        ],
+        "notes": "Bundled fixture from the assignment with example plays. Always available before live runs exist.",
+        "summary": {},
+        "artifacts": {},
+        "sample": true
+      },
+      "policy": {
+        "version": 0,
+        "topic_quota": {
+          "sports": 3,
+          "entertainment": 3,
+          "current_affairs": 2
+        },
+        "notes": []
+      },
+      "policy_before": {
+        "version": 0,
+        "topic_quota": {
+          "sports": 3,
+          "entertainment": 3,
+          "current_affairs": 2
+        },
+        "notes": []
+      },
+      "policy_after": null,
+      "memory": "# Creator memory\n\nLessons are added after each round by the improver.\n",
+      "memory_before": "# Creator memory\n\nLessons are added after each round by the improver.\n",
+      "config": {},
+      "prompts": {},
+      "puzzles": [
+        {
+          "puzzle_id": "final-1",
+          "news_date": "2026-12-30",
+          "grid": [
+            "T#####W##",
+            "R#####I##",
+            "ALBUM#C##",
+            "I#U#E#K#M",
+            "L#D#D#E#E",
+            "E#G#ACTOR",
+            "R#E#L###G",
+            "##T#####E",
+            "###SINGER"
+          ],
+          "words": [
+            {
+              "id": "1D",
+              "direction": "down",
+              "row": 1,
+              "col": 1,
+              "answer": "TRAILER",
+              "clue": "Two-minute preview that broke a one-day viewing record",
+              "topic": "entertainment",
+              "source": {
+                "title": "Space drama trailer breaks one-day viewing record",
+                "url": "https://example.com/news/space-drama-trailer-breaks-one-day-viewing-record",
+                "published_date": "2026-12-30"
+              }
+            },
+            {
+              "id": "2D",
+              "direction": "down",
+              "row": 1,
+              "col": 7,
+              "answer": "WICKET",
+              "clue": "It fell on the last ball to seal a one-run win",
+              "topic": "sports",
+              "source": {
+                "title": "Last-ball wicket seals one-run win",
+                "url": "https://example.com/news/last-ball-wicket-seals-one-run-win",
+                "published_date": "2026-12-30"
+              }
+            },
+            {
+              "id": "3A",
+              "direction": "across",
+              "row": 3,
+              "col": 1,
+              "answer": "ALBUM",
+              "clue": "Surprise midnight release with 11 new songs",
+              "topic": "entertainment",
+              "source": {
+                "title": "Band drops surprise 11-song album at midnight",
+                "url": "https://example.com/news/band-drops-surprise-11-song-album-at-midnight",
+                "published_date": "2026-12-30"
+              }
+            },
+            {
+              "id": "4D",
+              "direction": "down",
+              "row": 3,
+              "col": 3,
+              "answer": "BUDGET",
+              "clue": "Annual spending plan that raised school funding",
+              "topic": "current_affairs",
+              "source": {
+                "title": "City budget raises school funding",
+                "url": "https://example.com/news/city-budget-raises-school-funding",
+                "published_date": "2026-12-30"
+              }
+            },
+            {
+              "id": "5D",
+              "direction": "down",
+              "row": 3,
+              "col": 5,
+              "answer": "MEDAL",
+              "clue": "A teenage sprinter won her first one",
+              "topic": "sports",
+              "source": {
+                "title": "Teenage sprinter wins first medal",
+                "url": "https://example.com/news/teenage-sprinter-wins-first-medal",
+                "published_date": "2026-12-30"
+              }
+            },
+            {
+              "id": "6D",
+              "direction": "down",
+              "row": 4,
+              "col": 9,
+              "answer": "MERGER",
+              "clue": "Deal turning two rival airlines into one",
+              "topic": "current_affairs",
+              "source": {
+                "title": "Rival airlines agree merger",
+                "url": "https://example.com/news/rival-airlines-agree-merger",
+                "published_date": "2026-12-30"
+              }
+            },
+            {
+              "id": "7A",
+              "direction": "across",
+              "row": 6,
+              "col": 5,
+              "answer": "ACTOR",
+              "clue": "Performer making his directing debut",
+              "topic": "entertainment",
+              "source": {
+                "title": "Actor to make directing debut",
+                "url": "https://example.com/news/actor-to-make-directing-debut",
+                "published_date": "2026-12-30"
+              }
+            },
+            {
+              "id": "8A",
+              "direction": "across",
+              "row": 9,
+              "col": 4,
+              "answer": "SINGER",
+              "clue": "Performer who added five extra tour dates",
+              "topic": "entertainment",
+              "source": {
+                "title": "Singer adds five tour dates after sell-out",
+                "url": "https://example.com/news/singer-adds-five-tour-dates-after-sell-out",
+                "published_date": "2026-12-30"
+              }
+            }
+          ],
+          "plays": [
+            {
+              "persona": "sports_fan",
+              "attempts": [
+                {
+                  "word": "2D",
+                  "guess": "WICKET"
+                },
+                {
+                  "word": "5D",
+                  "guess": "MEDAL"
+                },
+                {
+                  "word": "1D",
+                  "guess": "TRAILER"
+                },
+                {
+                  "word": "3A",
+                  "guess": "ALBUM"
+                },
+                {
+                  "word": "7A",
+                  "guess": "ACTOR"
+                },
+                {
+                  "word": "8A",
+                  "guess": ""
+                },
+                {
+                  "word": "4D",
+                  "guess": ""
+                },
+                {
+                  "word": "6D",
+                  "guess": ""
+                }
+              ],
+              "gave_up": true,
+              "words_solved": 5
+            },
+            {
+              "persona": "entertainment_fan",
+              "attempts": [
+                {
+                  "word": "1D",
+                  "guess": "TRAILER"
+                },
+                {
+                  "word": "3A",
+                  "guess": "ALBUM"
+                },
+                {
+                  "word": "7A",
+                  "guess": "ACTOR"
+                },
+                {
+                  "word": "8A",
+                  "guess": "SINGER"
+                },
+                {
+                  "word": "2D",
+                  "guess": "WICKET"
+                },
+                {
+                  "word": "5D",
+                  "guess": "MEDAL"
+                },
+                {
+                  "word": "4D",
+                  "guess": ""
+                },
+                {
+                  "word": "6D",
+                  "guess": ""
+                }
+              ],
+              "gave_up": false,
+              "words_solved": 6
+            },
+            {
+              "persona": "current_affairs_fan",
+              "attempts": [
+                {
+                  "word": "4D",
+                  "guess": "BUDGET"
+                },
+                {
+                  "word": "6D",
+                  "guess": "MERGER"
+                },
+                {
+                  "word": "2D",
+                  "guess": "WICKET"
+                },
+                {
+                  "word": "5D",
+                  "guess": "MEDAL"
+                },
+                {
+                  "word": "1D",
+                  "guess": "TRAILER"
+                },
+                {
+                  "word": "3A",
+                  "guess": ""
+                },
+                {
+                  "word": "7A",
+                  "guess": ""
+                },
+                {
+                  "word": "8A",
+                  "guess": ""
+                }
+              ],
+              "gave_up": false,
+              "words_solved": 5
+            }
+          ],
+          "source_path": "examples/sample_puzzle.json",
+          "run_id": "sample",
+          "kind": "sample",
+          "label": "Sample puzzle",
+          "validation": []
+        }
+      ],
+      "plays": [],
+      "rounds": [],
+      "improvement_log": [],
+      "traces": [],
+      "news_dates": [
+        "2026-12-30"
+      ],
+      "files": [
+        {
+          "path": "examples/sample_puzzle.json",
+          "bytes": 5624
+        }
+      ],
+      "legacy": false,
+      "is_sample": true,
+      "path": "examples/sample_puzzle.json"
     }
   ]
 };
