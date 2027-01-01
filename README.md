@@ -46,7 +46,7 @@ python -m pytest -q tests
 make test
 ```
 
-LLM provider: any OpenAI-compatible chat completions API. The local `.env` points at a free NVIDIA NIM model, `qwen/qwen4-35b-a3b` (open-weight reasoning model, closest free option to DeepSeek). OpenCode's own API serves free models only inside the OpenCode app, and its paid models are disabled in the current workspace.
+LLM provider: any OpenAI-compatible chat completions API. The local `.env` uses the free Cloudflare Workers AI model `@cf/openai/gpt-oss-120b` for all roles (creator, three personas, improver). It was the most reliable free model in the benchmark, and using one model everywhere keeps testing simple. OpenCode's own API serves free models only inside the OpenCode app, and its paid models are disabled in the current workspace.
 
 Implemented helpers: `llm.py` (OpenAI-compatible client), `io.py` (JSON serialization), `validate.py` (validator wrapper), `prompts.py` + `prompts/` (simple placeholder prompt templates), `run.py` (.env loading and wiring), `Makefile`, `WRITEUP.md` template.
 
