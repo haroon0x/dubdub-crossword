@@ -1,8 +1,9 @@
 """Command line entry point.
 
 Commands:
-  python run.py news YYYY-MM-DD
+  python run.py news YYYY-MM-DD [YYYY-MM-DD ...]
   python run.py llm
+  python run.py viewer
   python run.py loop
   python run.py ablation
   python run.py final
@@ -42,12 +43,20 @@ def cmd_validate(files: list[str]) -> int:
     return subprocess.call([sys.executable, str(ROOT / "check_puzzle.py"), *files])
 
 
-def cmd_news(date: str) -> int:
+def cmd_news(dates: list[str]) -> int:
     from crossword.news import fetch_news
 
-    corpus = fetch_news(date)
-    print(f"{date}: {len(corpus.articles)} articles")
+    for date in dates:
+        corpus = fetch_news(date)
+        counts = {}
+        for a in corpus.articles:
+            counts[a.topic.value] = counts.get(a.topic.value, 0) + 1
+        print(f"{date}: {len(corpus.articles)} articles {counts}")
     return 0
+
+
+def cmd_viewer() -> int:
+    return subprocess.call([sys.executable, str(ROOT / "scripts" / "build_viewer_data.py")])
 
 
 def cmd_llm() -> int:
@@ -57,7 +66,7 @@ def cmd_llm() -> int:
     reply = llm.complete(
         "Return only JSON.",
         'Reply with only {"provider": "openai-compatible", "ok": true}',
-        purpose="smoke",
+        purpose="smoke.test",
     )
     print(reply)
     print(extract_json(reply))
@@ -111,9 +120,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Crossword engine that learns")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_news = sub.add_parser("news", help="fetch one day of news")
-    p_news.add_argument("date", help="YYYY-MM-DD")
-    p_news.set_defaults(func=lambda a: cmd_news(a.date))
+    p_news = sub.add_parser("news", help="fetch one or more days of news")
+    p_news.add_argument("dates", nargs="+", help="YYYY-MM-DD")
+    p_news.set_defaults(func=lambda a: cmd_news(a.dates))
+
+    p_viewer = sub.add_parser("viewer", help="rebuild viewer/data.js and viewer/standalone.html")
+    p_viewer.set_defaults(func=lambda a: cmd_viewer())
 
     p_llm = sub.add_parser("llm", help="smoke test the configured LLM provider")
     p_llm.set_defaults(func=lambda a: cmd_llm())

@@ -1,10 +1,13 @@
-.PHONY: test validate-sample llm loop ablation final validate-all
+.PHONY: test validate-sample llm viewer loop ablation final validate-all
 
 test:
 	python3 -m pytest -q tests
 
 validate-sample:
 	python3 run.py validate examples/sample_puzzle.json
+
+viewer:
+	python3 run.py viewer
 
 llm:
 	python3 run.py llm

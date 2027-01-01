@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>dubdub crossword engine - observability</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <span></span><span></span><span></span>
+        <span></span><span class="lit"></span><span></span>
+        <span></span><span></span><span></span>
+      </div>
+      <div>
+        <h1>dubdub crossword engine</h1>
+        <p class="sub">visual observability: grid, agent pipeline, personas, learning loop, news</p>
+      </div>
+    </div>
+    <div class="topmeta" id="topmeta"></div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+
+  <main id="view" class="view"></main>
+
+  <footer class="footer">
+    <span>Static viewer generated from repo artifacts. Rebuild data with <code>python scripts/build_viewer_data.py</code>.</span>
+    <span id="gen"></span>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

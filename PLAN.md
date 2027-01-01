@@ -48,13 +48,11 @@ The loop runs on 5 days (2026-12-26 to 2026-12-30). The evolved creator then run
 
 ## Models, tools and cost
 
-- Python 3 standard library only for the engine, grid, news and validation. No new dependencies.
-- LLM client is pluggable:
-  - `openai` backend: any OpenAI-compatible endpoint via `OPENAI_API_KEY` and optional `OPENAI_BASE_URL`;
-  - `gemini` backend: `GEMINI_API_KEY` through the already-installed `google-genai` package (optional, not required);
-  - `codex` backend: the already-authenticated local Codex CLI, used for zero-setup development runs.
-- Cost estimate for one full run: 5 creator calls + 15 player calls + 5 improver calls + 3 creator calls + 9 player calls, about 40 calls. With a small reasoning model and prompts under 6k tokens, this is well under 1 million tokens, roughly 0.20 to 0.80 USD on a frontier flash/mini model, or free on free tiers. The ablation replay adds about 20 calls.
-- LLM calls are logged under `runs/` with backend, model, prompt hash and raw output for audit.
+- Python 3 standard library only for the engine, grid, news, validation and viewer. No new dependencies.
+- One model for every role: `@cf/openai/gpt-oss-120b` on Cloudflare Workers AI free plan, through a generic OpenAI-compatible HTTP client (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`). It was the most reliable free model in a local benchmark. OpenCode's free models are restricted to the OpenCode app and its paid models are disabled in this workspace; NVIDIA NIM `qwen/qwen4-35b-a3b` is the tested fallback.
+- Free-tier usage: Cloudflare Workers AI allows 10,000 neurons per day on the free plan. A creator call uses about 120 to 150 neurons and a player call about 32, so the 5-round loop and final run fit comfortably.
+- Cost estimate: 0 USD on the free plan. If switched to a paid DeepSeek model, a full run of about 40 calls would cost only a few cents.
+- Every LLM call can be logged as JSONL to `runs/traces/` via `LLM_TRACE_PATH`, including prompt, response, latency and token usage. `scripts/build_viewer_data.py` turns run artifacts and traces into the static dashboard in `viewer/`.
 
 ## Repo layout
 
@@ -63,19 +61,23 @@ dubdub-crossword/
   README.md                 steps to run, design, results
   PLAN.md                   this plan
   check_puzzle.py           bundled validator (unchanged copy)
-  run.py                    CLI skeleton: news, loop, ablation, final, validate
-  crossword/                types, config, llm, news, grid, creator, player, improve, loop, io
+  run.py                    CLI: news, llm, loop, ablation, final, validate
+  crossword/                types, config, llm, trace, news, grid, io, validate, prompts, creator, player, improve, loop
+  prompts/                  simple editable prompt templates
+  viewer/                   static observability dashboard and generated data
+  scripts/                  build_viewer_data.py
   examples/                 sample_puzzle.json from the assignment
-  data/news/                cached day corpora (created by the news step)
+  data/news/                cached day corpora
   state/                    evolving policy.json and memory.md
   runs/loop/                round-1..5 puzzles, play logs, snapshots, improvement log
   runs/final/               final-1..3 with plays
   runs/ablation/            frozen-policy replay on the 5 training days
+  runs/traces/              JSONL agent and LLM traces
   submission/               final puzzle files, improvement log, write-up
-  tests/                    smoke tests
+  tests/                    unit tests
 ```
 
-Only the scaffold above is in the repo. The core functions are left as TODOs for manual implementation.
+Built: LLM client, news fetch and cache, grid packer, validator wrapper, serialization, prompts loader, trace logger, viewer. Stubs left: creator, player, improver, loop and final runner.
 
 ## Known limits to state in the write-up
 

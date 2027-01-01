@@ -103,6 +103,7 @@ class OpenAICompatLLM:
         max_tokens: int = 8000,
         timeout_s: float = 180.0,
         retries: int = 2,
+        trace_path: str | None = None,
     ) -> None:
         self.api_key = api_key if api_key is not None else (
             os.environ.get("LLM_API_KEY")
@@ -116,6 +117,7 @@ class OpenAICompatLLM:
         self.max_tokens = max_tokens
         self.timeout_s = timeout_s
         self.retries = retries
+        self.trace_path = trace_path if trace_path is not None else (os.environ.get("LLM_TRACE_PATH") or None)
 
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json", "User-Agent": "opencode/2.6.4"}
@@ -144,6 +146,7 @@ class OpenAICompatLLM:
         payload = json.dumps(self._body(system, prompt)).encode("utf-8")
         last: Exception | None = None
         for attempt in range(self.retries + 1):
+            started = time.time()
             req = urllib.request.Request(url, data=payload, headers=self._headers(), method="POST")
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
@@ -157,6 +160,22 @@ class OpenAICompatLLM:
                     content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
                 if not content.strip():
                     raise LLMError("LLM reply had empty content")
+                if self.trace_path:
+                    try:
+                        from .trace import TraceLogger
+
+                        TraceLogger(self.trace_path).llm_call(
+                            agent=purpose.split(".")[0],
+                            purpose=purpose,
+                            model=self.model,
+                            system=system,
+                            prompt=prompt,
+                            response=content,
+                            elapsed_s=round(time.time() - started, 2),
+                            usage=data.get("usage") or {},
+                        )
+                    except Exception:  # noqa: BLE001 - tracing must not break calls
+                        pass
                 return content
             except urllib.error.HTTPError as e:
                 detail = e.read().decode("utf-8", "ignore")[:400]
