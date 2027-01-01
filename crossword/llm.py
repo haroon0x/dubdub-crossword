@@ -1,13 +1,14 @@
-"""LLM layer: OpenCode provider HTTP client plus a JSON helper.
+"""LLM layer: OpenAI-compatible HTTP client plus a JSON helper.
 
-Default provider: OpenCode (OpenAI-compatible chat completions API), using a
-free DeepSeek model. No OpenCode harness or CLI is involved.
+Works with any OpenAI-compatible chat completions API. The local .env is set
+to a free NVIDIA NIM model (qwen/qwen4-35b-a3b) because OpenCode's API only
+serves its free models inside the OpenCode app.
 
 Environment:
-    OPENCODE_API_KEY    API key from https://opencode.ai/console
-    LLM_MODEL           default: opencode/deepseek-v4.1-flash-free
-    OPENCODE_BASE_URL   default: https://opencode.ai/inference/openai/v1
-    OPENCODE_ORG_ID     optional x-opencode-org-id header
+    LLM_API_KEY    API key for the provider
+    LLM_MODEL      model id sent to the provider
+    LLM_BASE_URL   base URL, e.g. https://integrate.api.nvidia.com/v1
+    LLM_ORG_ID     optional x-opencode-org-id header (OpenCode provider)
 """
 
 from __future__ import annotations
@@ -20,9 +21,10 @@ import urllib.error
 import urllib.request
 from typing import Any, Protocol
 
-DEFAULT_OPENCODE_MODEL = "opencode/deepseek-v4.1-flash-free"
-DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/inference/openai/v1"
+DEFAULT_MODEL = "qwen/qwen4-35b-a3b"
+DEFAULT_BASE_URL = "https://integrate.api.nvidia.com/v1"
 
+# Free models seen on the OpenCode provider (need an OpenCode app session, not raw API keys).
 FREE_OPENCODE_MODELS = (
     "opencode/deepseek-v4.1-flash-free",
     "opencode/crux-alpha-free",
@@ -87,13 +89,8 @@ def extract_json(text: str) -> Any:
     raise ValueError(f"no JSON found in reply: {cleaned[:200]!r}")
 
 
-def api_model_id(model: str) -> str:
-    """Strip the OpenCode provider prefix: opencode/deepseek-... -> deepseek-..."""
-    return model.split("/", 1)[1] if model.startswith("opencode/") else model
-
-
-class OpenCodeLLM:
-    """OpenAI-compatible HTTP client for the OpenCode provider."""
+class OpenAICompatLLM:
+    """OpenAI-compatible chat completions client using the standard library."""
 
     def __init__(
         self,
@@ -103,14 +100,18 @@ class OpenCodeLLM:
         *,
         org_id: str | None = None,
         temperature: float = 0.2,
-        max_tokens: int = 4000,
-        timeout_s: float = 120.0,
+        max_tokens: int = 8000,
+        timeout_s: float = 180.0,
         retries: int = 2,
     ) -> None:
-        self.api_key = api_key if api_key is not None else os.environ.get("OPENCODE_API_KEY", "")
-        self.model = model or os.environ.get("LLM_MODEL", DEFAULT_OPENCODE_MODEL)
-        self.base_url = (base_url or os.environ.get("OPENCODE_BASE_URL", DEFAULT_OPENCODE_BASE_URL)).rstrip("/")
-        self.org_id = org_id if org_id is not None else os.environ.get("OPENCODE_ORG_ID", "")
+        self.api_key = api_key if api_key is not None else (
+            os.environ.get("LLM_API_KEY")
+            or os.environ.get("NVIDIA_API_KEY")
+            or os.environ.get("OPENCODE_API_KEY", "")
+        )
+        self.model = model or os.environ.get("LLM_MODEL", DEFAULT_MODEL)
+        self.base_url = (base_url or os.environ.get("LLM_BASE_URL", DEFAULT_BASE_URL)).rstrip("/")
+        self.org_id = org_id if org_id is not None else os.environ.get("LLM_ORG_ID", "")
         self.temperature = temperature
         self.max_tokens = max_tokens
         self.timeout_s = timeout_s
@@ -130,7 +131,7 @@ class OpenCodeLLM:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
         return {
-            "model": api_model_id(self.model),
+            "model": self.model,
             "messages": messages,
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
@@ -138,10 +139,7 @@ class OpenCodeLLM:
 
     def complete(self, system: str, prompt: str, *, purpose: str = "call") -> str:
         if not self.api_key:
-            raise LLMError(
-                "OPENCODE_API_KEY is not set. Create a key at https://opencode.ai/console "
-                "and export it before running."
-            )
+            raise LLMError("LLM_API_KEY is not set. Add it to .env or export it.")
         url = self.base_url + "/chat/completions"
         payload = json.dumps(self._body(system, prompt)).encode("utf-8")
         last: Exception | None = None
@@ -152,46 +150,37 @@ class OpenCodeLLM:
                     data = json.load(resp)
                 choices = data.get("choices") or []
                 if not choices:
-                    raise LLMError(f"OpenCode reply had no choices: {str(data)[:200]}")
+                    raise LLMError(f"LLM reply had no choices: {str(data)[:200]}")
                 message = choices[0].get("message") or {}
                 content = message.get("content") or ""
                 if isinstance(content, list):
                     content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
                 if not content.strip():
-                    raise LLMError("OpenCode reply had empty content")
+                    raise LLMError("LLM reply had empty content")
                 return content
             except urllib.error.HTTPError as e:
                 detail = e.read().decode("utf-8", "ignore")[:400]
                 if e.code in (429, 500, 502, 503, 504) and attempt < self.retries:
-                    last = LLMError(f"OpenCode HTTP {e.code}: {detail}")
+                    last = LLMError(f"LLM HTTP {e.code}: {detail}")
                     time.sleep(2 * (attempt + 1))
                     continue
-                raise LLMError(f"OpenCode HTTP {e.code}: {detail}") from e
+                raise LLMError(f"LLM HTTP {e.code}: {detail}") from e
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 last = e
                 if attempt < self.retries:
                     time.sleep(2 * (attempt + 1))
                     continue
-                raise LLMError(f"OpenCode request failed: {e}") from e
-        raise LLMError(f"OpenCode request failed after retries: {last}")
+                raise LLMError(f"LLM request failed: {e}") from e
+        raise LLMError(f"LLM request failed after retries: {last}")
 
 
-class OpenAICompatLLM:
-    """Alias kept for the earlier scaffold name."""
-
-    def __init__(self, api_key: str, model: str, base_url: str = DEFAULT_OPENCODE_BASE_URL) -> None:
-        self._client = OpenCodeLLM(api_key=api_key, model=model, base_url=base_url)
-
-    def complete(self, system: str, prompt: str, *, purpose: str = "call") -> str:
-        return self._client.complete(system, prompt, purpose=purpose)
+# Older name kept so existing imports do not break.
+OpenCodeLLM = OpenAICompatLLM
 
 
 def build_default_llm() -> LLMClient:
     """Create the configured backend from environment variables."""
-    backend = os.environ.get("LLM_BACKEND", "opencode").lower()
-    if backend in ("opencode", "openai"):
-        return OpenCodeLLM()
-    raise ValueError(f"unknown LLM_BACKEND: {backend}")
+    return OpenAICompatLLM()
 
 
 def ask_json(llm: LLMClient, system: str, prompt: str, *, purpose: str = "json") -> Any:

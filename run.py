@@ -56,7 +56,7 @@ def cmd_llm() -> int:
     llm = build_default_llm()
     reply = llm.complete(
         "Return only JSON.",
-        'Reply with only {"provider": "opencode", "ok": true}',
+        'Reply with only {"provider": "openai-compatible", "ok": true}',
         purpose="smoke",
     )
     print(reply)

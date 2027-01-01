@@ -6,11 +6,10 @@ import urllib.request
 import pytest
 
 from crossword.llm import (
-    DEFAULT_OPENCODE_BASE_URL,
-    DEFAULT_OPENCODE_MODEL,
+    DEFAULT_BASE_URL,
+    DEFAULT_MODEL,
     LLMError,
-    OpenCodeLLM,
-    api_model_id,
+    OpenAICompatLLM,
     build_default_llm,
     extract_json,
 )
@@ -24,46 +23,33 @@ def test_extract_json_plain_and_fenced():
         extract_json("no json here")
 
 
-def test_model_id_strips_provider_prefix():
-    assert api_model_id("opencode/deepseek-v4.1-flash-free") == "deepseek-v4.1-flash-free"
-    assert api_model_id("deepseek-v4.1-flash-free") == "deepseek-v4.1-flash-free"
-
-
-def test_default_backend_is_opencode():
+def test_default_backend_uses_env_defaults(monkeypatch):
+    for name in ("LLM_MODEL", "LLM_BASE_URL", "LLM_API_KEY", "NVIDIA_API_KEY", "OPENCODE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
     client = build_default_llm()
-    assert isinstance(client, OpenCodeLLM)
-    assert client.model == DEFAULT_OPENCODE_MODEL
-    assert client.base_url == DEFAULT_OPENCODE_BASE_URL
+    assert isinstance(client, OpenAICompatLLM)
+    assert client.model == DEFAULT_MODEL
+    assert client.base_url == DEFAULT_BASE_URL
 
 
-def test_open_code_request_shape_and_parse(monkeypatch):
+def test_request_shape_and_parse(monkeypatch):
     captured = {}
-
-    class FakeResponse:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def read(self):
-            return b""
 
     def fake_urlopen(req, timeout=None):
         captured["url"] = req.full_url
-        captured["headers"] = dict(req.header_items())
+        captured["headers"] = {k.lower(): v for k, v in req.header_items()}
         captured["body"] = json.loads(req.data.decode())
-        payload = {"choices": [{"message": {"role": "assistant", "content": '{"ok": true}'}}]}
-        return _JsonResponse(payload)
+        return _JsonResponse({"choices": [{"message": {"role": "assistant", "content": '{"ok": true}'}}]})
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    client = OpenCodeLLM(api_key="oc_sk_test", model="opencode/deepseek-v4.1-flash-free")
+    client = OpenAICompatLLM(api_key="test_key", model="qwen/qwen4-35b-a3b", base_url="https://example.test/v1")
     reply = client.complete("system prompt", "user prompt")
 
     assert reply == '{"ok": true}'
-    assert captured["url"] == "https://opencode.ai/inference/openai/v1/chat/completions"
-    assert captured["headers"]["Authorization"] == "Bearer oc_sk_test"
-    assert captured["body"]["model"] == "deepseek-v4.1-flash-free"
+    assert captured["url"] == "https://example.test/v1/chat/completions"
+    assert captured["headers"]["authorization"] == "Bearer test_key"
+    assert "user-agent" in captured["headers"]
+    assert captured["body"]["model"] == "qwen/qwen4-35b-a3b"
     assert captured["body"]["messages"] == [
         {"role": "system", "content": "system prompt"},
         {"role": "user", "content": "user prompt"},
@@ -71,8 +57,9 @@ def test_open_code_request_shape_and_parse(monkeypatch):
 
 
 def test_missing_api_key_raises(monkeypatch):
-    monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
-    client = OpenCodeLLM(api_key="")
+    for name in ("LLM_API_KEY", "NVIDIA_API_KEY", "OPENCODE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    client = OpenAICompatLLM(api_key="")
     with pytest.raises(LLMError):
         client.complete("s", "p")
 

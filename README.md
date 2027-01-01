@@ -46,9 +46,9 @@ python -m pytest -q tests
 make test
 ```
 
-LLM provider: OpenCode HTTP API (`https://opencode.ai/inference/openai/v1`), default model `opencode/deepseek-v4.1-flash-free`.
+LLM provider: any OpenAI-compatible chat completions API. The local `.env` points at a free NVIDIA NIM model, `qwen/qwen4-35b-a3b` (open-weight reasoning model, closest free option to DeepSeek). OpenCode's own API serves free models only inside the OpenCode app, and its paid models are disabled in the current workspace.
 
-Implemented helpers: `llm.py` (OpenCode provider client), `io.py` (JSON serialization), `validate.py` (validator wrapper), `prompts.py` + `prompts/` (simple placeholder prompt templates), `run.py` (.env loading and wiring), `Makefile`, `WRITEUP.md` template.
+Implemented helpers: `llm.py` (OpenAI-compatible client), `io.py` (JSON serialization), `validate.py` (validator wrapper), `prompts.py` + `prompts/` (simple placeholder prompt templates), `run.py` (.env loading and wiring), `Makefile`, `WRITEUP.md` template.
 
 Still stubs for you to build: `news.py`, `grid.py`, `creator.py`, `player.py`, `improve.py`, `loop.py`.
 
