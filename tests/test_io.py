@@ -68,7 +68,7 @@ def test_validator_wrapper():
 
 def test_prompt_templates_load_and_render():
     names = list_prompts()
-    assert {"creator", "player", "improver"} <= set(names)
+    assert {"creator", "player_system", "player_user", "improver"} <= set(names)
     text = render_prompt("creator", news_date="2026-12-30", policy="p", memory="m", news_digest="d")
     assert "2026-12-30" in text and "p" in text
 
