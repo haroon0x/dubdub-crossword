@@ -1,5 +1,5 @@
 window.CROSSWORD_VIEW = {
-  "generated_at": "2027-01-02T09:36:17.028465+00:00",
+  "generated_at": "2027-01-02T09:48:26.696564+00:00",
   "project": {
     "name": "dubdub crossword engine",
     "repo": "https://github.com/haroon0x/dubdub-crossword",
