@@ -1,5 +1,5 @@
 window.CROSSWORD_VIEW = {
-  "generated_at": "2027-01-01T19:46:17.674869+00:00",
+  "generated_at": "2027-01-02T09:36:17.028465+00:00",
   "project": {
     "name": "dubdub crossword engine",
     "repo": "https://github.com/haroon0x/dubdub-crossword",
@@ -36,7 +36,33 @@ window.CROSSWORD_VIEW = {
         "current_affairs": 2
       },
       "notes": []
-    }
+    },
+    "PERSONAS": [
+      {
+        "id": "sports_fan",
+        "favorite_topics": [
+          "sports"
+        ],
+        "miss_limit": 3,
+        "description": "Reads full sports articles, everything else headlines only."
+      },
+      {
+        "id": "entertainment_fan",
+        "favorite_topics": [
+          "entertainment"
+        ],
+        "miss_limit": 4,
+        "description": "Reads full entertainment articles, everything else headlines only."
+      },
+      {
+        "id": "current_affairs_fan",
+        "favorite_topics": [
+          "current_affairs"
+        ],
+        "miss_limit": 6,
+        "description": "Reads full politics, business and tech articles, everything else headlines only."
+      }
+    ]
   },
   "modules": [
     {

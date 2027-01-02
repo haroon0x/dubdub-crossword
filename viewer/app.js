@@ -11,6 +11,7 @@
   const TOTAL_WORDS = 8;
 
   const TABS = [
+    { id: "story", label: "Story" },
     { id: "overview", label: "Overview" },
     { id: "grid", label: "Grid" },
     { id: "players", label: "Players" },
@@ -50,7 +51,8 @@
 
   const state = {
     runId: null,
-    tab: "overview",
+    tab: "story",
+    slide: 0,
     puzzleId: null,
     selectedWord: null,
     showAnswers: true,
@@ -292,6 +294,7 @@
     }
   }
   function renderChrome() {
+    if (document.body) document.body.classList.toggle("on-story", state.tab === "story");
     const select = document.getElementById("run-select");
     if (select) {
       select.innerHTML = RUNS.map(function (r) {
@@ -311,7 +314,8 @@
     const view = document.getElementById("view");
     if (!view) return;
     let html = "";
-    if (state.tab === "overview") html = renderOverview();
+    if (state.tab === "story") html = renderStory();
+    else if (state.tab === "overview") html = renderOverview();
     else if (state.tab === "grid") html = renderGrid();
     else if (state.tab === "players") html = renderPlayers();
     else if (state.tab === "creator") html = renderCreator();
@@ -1035,12 +1039,464 @@
       "</div>";
   }
 
+  // ---------- story deck ----------
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const CFG = {
+    grid: Number(CONFIG.GRID_SIZE) || 9,
+    words: Number(CONFIG.WORD_COUNT) || 8,
+    tmin: Number(CONFIG.TARGET_MIN_SOLVED) || 5,
+    tmax: Number(CONFIG.TARGET_MAX_SOLVED) || 6,
+    trainDates: Array.isArray(CONFIG.TRAINING_DATES) ? CONFIG.TRAINING_DATES.slice() : [],
+    finalDates: Array.isArray(CONFIG.FINAL_DATES) ? CONFIG.FINAL_DATES.slice() : [],
+    personas: Array.isArray(CONFIG.PERSONAS) ? CONFIG.PERSONAS : [],
+    seed: CONFIG.SEED_POLICY || null,
+  };
+  const PERSONA_BEATS = {
+    sports_fan: "Cricket, football, other sport",
+    entertainment_fan: "Films, music, celebrities",
+    current_affairs_fan: "Politics, business, tech",
+  };
+  const MODULE_NAMES = {
+    "crossword/types.py": "Data model",
+    "crossword/config.py": "Settings",
+    "crossword/llm.py": "LLM client",
+    "crossword/io.py": "Serialization",
+    "crossword/validate.py": "Validator wrapper",
+    "crossword/prompts.py": "Prompt loader",
+    "crossword/trace.py": "Trace logger",
+    "crossword/runs.py": "Run store",
+    "crossword/news.py": "News fetch and cache",
+    "crossword/grid.py": "Grid packer",
+    "crossword/creator.py": "Creator agent",
+    "crossword/player.py": "Player agents",
+    "crossword/improve.py": "Improver agent",
+    "crossword/loop.py": "Orchestration loop",
+    "run.py": "CLI",
+  };
+  const STUB_DESC = {
+    "crossword/creator.py": "Turns a day of news into candidates, clues and sources.",
+    "crossword/player.py": "Public puzzle view, reading packs, guesses and miss streak.",
+    "crossword/improve.py": "Reads play logs and writes the bounded policy patch.",
+    "crossword/loop.py": "Five-round training loop, frozen ablation and final run.",
+  };
+
+  function pad2(n) { return String(n).padStart(2, "0"); }
+  function trainDays() { return CFG.trainDates.length || 5; }
+  function finalDays() { return CFG.finalDates.length || 3; }
+  function parseIsoDay(value) {
+    const m = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+  }
+  function dayRangeLabel(dates) {
+    if (!dates || !dates.length) return "";
+    const a = parseIsoDay(dates[0]);
+    const b = parseIsoDay(dates[dates.length - 1]);
+    if (!a || !b) return "";
+    const ma = MONTHS[a.m - 1] || "";
+    const mb = MONTHS[b.m - 1] || "";
+    if (a.y === b.y && a.m === b.m) return a.d + "–" + b.d + " " + mb + " " + b.y;
+    if (a.y === b.y) return a.d + " " + ma + " – " + b.d + " " + mb + " " + b.y;
+    return a.d + " " + ma + " " + a.y + " – " + b.d + " " + mb + " " + b.y;
+  }
+  function personaFacts() {
+    return PERSONAS.map(function (p) {
+      const spec = CFG.personas.find(function (s) { return s && s.id === p.id; }) || {};
+      return {
+        id: p.id,
+        label: p.label,
+        color: p.color,
+        missLimit: spec.miss_limit != null ? spec.miss_limit : p.limit,
+        full: PERSONA_BEATS[p.id] || p.label,
+      };
+    });
+  }
+  function samplePuzzle() {
+    const sample = RUNS.find(function (r) { return r.is_sample; });
+    return sample && sample.puzzles && sample.puzzles.length ? sample.puzzles[0] : null;
+  }
+  function slideCopy(idx, label, title, lede) {
+    return '<div class="slide-copy">' +
+      '<div class="eyebrow">' + pad2(idx + 1) + " · " + esc(label) + "</div>" +
+      '<h1 class="slide-title">' + esc(title) + "</h1>" +
+      (lede ? '<p class="slide-lede">' + lede + "</p>" : "") +
+      "</div>";
+  }
+
+  function slideBrief(idx) {
+    const people = personaFacts();
+    const puzzle = samplePuzzle();
+    const trainRange = dayRangeLabel(CFG.trainDates);
+    const finalRange = dayRangeLabel(CFG.finalDates);
+    const stats = [
+      { n: CFG.grid + " × " + CFG.grid, l: "Grid", d: CFG.words + " connected words with clues and a source title, URL, date" },
+      { n: String(people.length || 3), l: "Personas", d: "One shared puzzle each day" },
+      { n: String(trainDays()), l: "Training days", d: (trainRange ? trainRange + " · " : "") + "Self-improvement between rounds" },
+      { n: String(finalDays()), l: "Final days", d: (finalRange ? finalRange + " · " : "") + "Unseen, ending the day before submission" },
+    ];
+    return slideCopy(idx, "The brief", "The news, set in nine by nine.",
+      "A daily crossword from one day's articles, played by three constrained readers. Five days to improve it, three unseen days to prove it.") +
+      '<div class="slide-visual brief-grid">' +
+        '<div class="brief-stats">' + stats.map(function (s) {
+          return '<div class="brief-stat"><div class="bs-n">' + esc(s.n) + '</div><div class="bs-l">' + esc(s.l) + "</div><p>" + esc(s.d) + "</p></div>";
+        }).join("") + "</div>" +
+        (puzzle ? '<figure class="brief-art">' + miniGridHTML(puzzle) + "<figcaption>Sample puzzle · bundled fixture</figcaption></figure>" : "") +
+      "</div>";
+  }
+
+  function slideReaders(idx) {
+    const cards = personaFacts().map(function (p) {
+      return '<article class="pcard" style="--pc:' + esc(p.color) + '">' +
+        '<div class="pcard-head">' +
+          '<span class="p-name"><i></i>' + esc(p.label) + "</span>" +
+          '<span class="p-limit"><span class="pl-k">Gives up after</span><span class="pl-v"><b>' + esc(p.missLimit) + "</b><em>misses<br>in a row</em></span></span>" +
+        "</div>" +
+        '<div class="pcard-beat"><span class="label">Full articles</span><div class="pv">' + esc(p.full) + "</div></div>" +
+        '<div class="pcard-beat"><span class="label">Headlines only</span><div class="pv muted">Everything else</div></div>' +
+      "</article>";
+    }).join("");
+    return slideCopy(idx, "The readers", "Three readers, one puzzle.",
+      "Each persona opens full articles only for its beat, skims headlines for the rest, and leaves after a fixed run of misses.") +
+      '<div class="slide-visual">' +
+        '<div class="persona-cards">' + cards + "</div>" +
+        '<div class="shared-row">' +
+          '<p class="shared-rules"><span class="label">Shared by all three</span>Same puzzle · never see answers · no memory between puzzles · an empty guess counts as a miss · a correct guess resets the streak · no time limit</p>' +
+          '<div class="target-callout"><span class="tc-main">Solve ' + CFG.tmin + " or " + CFG.tmax + " of " + CFG.words + '.</span><span class="tc-sub">Fewer is too hard. More is too easy.</span></div>' +
+        "</div>" +
+      "</div>";
+  }
+
+  function slideRound(idx) {
+    const stages = [
+      { n: "01", t: "News corpus", d: "One day of dated articles, fetched and cached." },
+      { n: "02", t: "Creator", d: "Proposes candidate answers and clues with metadata." },
+      { n: "03", t: "Pack + validate", d: "Code filters, GridBuilder packs " + CFG.words + " to the topic quota, validator passes." },
+      { n: "04", t: "Three players", d: "One call per persona, three reading packs; play logs saved." },
+      { n: "05", t: "Improver", d: "Reads the logs, proposes a bounded policy and memory patch." },
+    ];
+    const chips = ["answer", "topic", "article id", "clue", "evidence scope: headline or body", "proper noun", "gloss"];
+    return slideCopy(idx, "The round", "One day of news, one round.",
+      "The creator proposes; code packs and validates; three players play; the improver edits the policy for tomorrow.") +
+      '<div class="slide-visual">' +
+        '<div class="round-flow">' + stages.map(function (s) {
+          return '<div class="rf-node"><div class="rf-n">' + s.n + '</div><div class="rf-t">' + esc(s.t) + '</div><p class="rf-d">' + esc(s.d) + "</p></div>";
+        }).join("") + "</div>" +
+        '<div class="candidate-strip"><span class="cs-label">Every candidate carries</span>' + chips.map(function (c) {
+          return '<span class="cs-chip">' + esc(c) + "</span>";
+        }).join("") + "</div>" +
+        '<p class="round-back">The patched policy seeds the next day\'s round.</p>' +
+      "</div>";
+  }
+
+  function callClusters(count, per, hollow) {
+    let html = "";
+    const groups = Math.floor(count / per);
+    for (let g = 0; g < groups; g++) {
+      html += '<span class="call-cluster">';
+      for (let k = 0; k < per; k++) html += '<i class="call-sq' + (hollow ? " hollow" : "") + '"></i>';
+      html += "</span>";
+    }
+    return html;
+  }
+
+  function slideCalls(idx) {
+    const trainN = trainDays();
+    const finalN = finalDays();
+    const trainCalls = trainN * 5;
+    const finalCalls = finalN * 4;
+    const ablationCalls = trainN * 4;
+    const total = trainCalls + finalCalls + ablationCalls;
+    const model = (DATA.project && DATA.project.model) || "unset";
+    const rows = [
+      { title: "Training", sub: trainN + " rounds × 5 calls", mix: "1 creator · 3 players · 1 improver", n: trainCalls, per: 5, hollow: false },
+      { title: "Final run", sub: finalN + " unseen days × 4 calls", mix: "1 creator · 3 players", n: finalCalls, per: 4, hollow: false },
+      { title: "Ablation replay", sub: trainN + " days × 4 calls", mix: "Frozen seed creator · 3 players", n: ablationCalls, per: 4, hollow: true },
+    ];
+    const ledger = '<div class="call-ledger">' + rows.map(function (r) {
+      return '<div class="call-row">' +
+        '<div><span class="call-title">' + esc(r.title) + '</span><span class="call-sub">' + esc(r.sub) + '</span><span class="call-mix">' + esc(r.mix) + "</span></div>" +
+        '<div class="call-units" aria-hidden="true">' + callClusters(r.n, r.per, r.hollow) + "</div>" +
+        '<div class="call-n">' + r.n + "</div>" +
+      "</div>";
+    }).join("") +
+      '<div class="call-total"><div><span class="ct-label">Total calls</span><span class="ct-sub">Training, final and ablation together. One square is one call.</span></div><div class="call-total-n">' + total + "</div></div>" +
+    "</div>";
+    const budget = '<aside class="budget-card">' +
+      '<div class="model-line"><span class="label">The model</span><div class="model-name">' + esc(model) + '</div><div class="model-note">Same model for creator, players and improver.</div></div>' +
+      '<div class="split">' +
+        '<div class="split-col by-llm"><h4>Done by the LLM</h4><ul>' +
+          "<li>Creator candidates and clues</li>" +
+          "<li>Player guesses, one call each</li>" +
+          "<li>Improver policy patch</li>" +
+        "</ul></div>" +
+        '<div class="split-col by-code"><h4>Done by code</h4><ul>' +
+          "<li>News fetch and cache</li>" +
+          "<li>Grid packing</li>" +
+          "<li>Validation</li>" +
+          "<li>Miss-streak simulation</li>" +
+          "<li>Scoring</li>" +
+        "</ul></div>" +
+      "</div>" +
+    "</aside>";
+    return slideCopy(idx, "The calls", "One model. " + total + " calls.",
+      "One distinct model, <code>" + esc(model) + "</code>, makes every call. Each square below is one call; grid packing, validation, simulation and scoring run in code.") +
+      '<div class="slide-visual calls-grid">' + ledger + budget + "</div>";
+  }
+
+  function slideTraining(idx) {
+    const knobs = [
+      ["Topic quota", "How many sports, entertainment and current-affairs answers to pack."],
+      ["Headline-grounded ratio", "Share of answers that the headline alone must support."],
+      ["Proper noun limit", "Cap on names only a specialist would know."],
+      ["Clue rules", "Fairness and style constraints on every clue."],
+      ["Memory notes", "Short lessons carried into the next round."],
+    ];
+    let seedLine = "";
+    if (CFG.seed && CFG.seed.topic_quota && typeof CFG.seed.topic_quota === "object") {
+      const quota = CFG.seed.topic_quota;
+      seedLine = "Seed policy v" + (CFG.seed.version != null ? CFG.seed.version : 0) + " · " + Object.keys(quota).map(function (k) {
+        return quota[k] + " " + (TOPIC_LABEL[k] || humanKey(k)).toLowerCase();
+      }).join(" · ");
+    }
+    return slideCopy(idx, "Training", "Training edits text, not weights.",
+      "No fine-tuning. Each round, the improver, the creator's model in a second mode, edits only the policy and memory for the next round.") +
+      '<div class="slide-visual">' +
+        '<div class="train-grid">' +
+          '<div class="frozen-card"><div class="frozen-n">0</div><div class="frozen-l">Model weights changed</div>' +
+            "<p>Same model every round. Creator and improver are two modes of one model, kept as separate stages for clarity and testing.</p></div>" +
+          '<div class="knobs">' +
+            '<div class="knobs-head"><span class="label">Editable · policy and memory</span><span class="kicker">' + esc(seedLine) + "</span></div>" +
+            knobs.map(function (k) {
+              return '<div class="knob"><span class="knob-k">' + esc(k[0]) + '</span><span class="knob-d">' + esc(k[1]) + "</span></div>";
+            }).join("") +
+          "</div>" +
+        "</div>" +
+        '<div class="saved-strip"><span class="label">Saved every round</span><div class="saved-items"><span><b>01</b>Policy snapshot</span><span><b>02</b>Before / after diff</span><span><b>03</b>Improvement log entry</span></div></div>' +
+      "</div>";
+  }
+
+  function slideTruth(idx) {
+    const trainN = trainDays();
+    const finalN = finalDays();
+    const rows = [
+      ["Format", "check_puzzle.py gives a deterministic pass or fail.", "deterministic", false],
+      ["Source", "Cached article text, URL, and published date equal to the news date. Answer and clue facts supported by the cited article.", "cited article", false],
+      ["Play", "Guesses and miss streak recomputable by the simulator. Validator verdict must match exactly.", "recomputable", false],
+      ["Learning", "Learned creator against frozen seed creator: same " + trainN + " training days, same fixed player; final " + finalN + " days held out.", "paired test", false],
+      ["Human fun", "Proxy only. The player is an LLM with one planning call, no feedback and no revealed crossing letters.", "proxy only", true],
+    ];
+    return slideCopy(idx, "Evaluation", "Five kinds of truth.",
+      "Every claim about a puzzle, a play or an improvement has its own check. Four are reproducible from artifacts; the fifth is only a proxy.") +
+      '<div class="slide-visual"><div class="truth-list">' + rows.map(function (r, i) {
+        return '<div class="truth-row"><span class="truth-n">' + pad2(i + 1) + '</span><span class="truth-name">' + esc(r[0]) + '</span><span class="truth-desc">' + esc(r[1]) + '</span><span class="truth-tag' + (r[3] ? " proxy" : "") + '">' + esc(r[2]) + "</span></div>";
+      }).join("") + "</div></div>";
+  }
+
+  function slideScoring(idx) {
+    const trainN = trainDays();
+    const finalN = finalDays();
+    const tmin = CFG.tmin;
+    const tmax = CFG.tmax;
+    const words = CFG.words;
+    const mid = (tmin + tmax) / 2;
+    const midLabel = mid % 1 === 0 ? String(mid) : mid.toFixed(1);
+    const zones = [tmin, tmax - tmin + 1, Math.max(1, words - 1 - tmax)].map(function (n) { return n + "fr"; }).join(" ");
+    let cells = "";
+    for (let s = 0; s < words; s++) {
+      cells += '<span class="scell' + (s >= tmin && s <= tmax ? " in" : "") + '">' + s + "</span>";
+    }
+    return slideCopy(idx, "Scoring", "Did the policy actually help?",
+      "Run the learned creator against the frozen seed creator on the same " + trainN + " training days with the same fixed player. Then test on " + finalN + " unseen days.") +
+      '<div class="slide-visual">' +
+        '<div class="scale" role="img" aria-label="Target band from ' + tmin + " to " + tmax + " on a " + words + '-word puzzle">' +
+          '<div class="scale-zones" style="grid-template-columns:' + zones + '">' +
+            '<span class="sz hard">Too hard</span><span class="sz band">In band · solve ' + tmin + " or " + tmax + '</span><span class="sz easy">Too easy</span>' +
+          "</div>" +
+          '<div class="scale-cells">' + cells + "</div>" +
+          '<div class="scale-foot" style="grid-template-columns:' + zones + '"><span>0 solved</span><span class="sf-mid">Midpoint ' + esc(midLabel) + "</span><span>" + words + " solved</span></div>" +
+        "</div>" +
+        '<div class="formulas">' +
+          '<div class="formula"><span class="f-label">Band hit</span><span class="f-body">' + tmin + " ≤ solved ≤ " + tmax + "</span></div>" +
+          '<div class="formula"><span class="f-label">Absolute error</span><span class="f-body">| solved − ' + esc(midLabel) + " |</span></div>" +
+          '<div class="formula"><span class="f-label">Learning gain</span><span class="f-body">learned − frozen</span></div>' +
+        "</div>" +
+        '<div class="eval-notes">' +
+          '<div class="en-item"><span class="label">Paired comparison</span><p>Learned vs frozen seed · same ' + trainN + " training days · same fixed player. Metrics: per-persona solved, share in band, mean absolute error, too-hard and too-easy rates.</p></div>" +
+          '<div class="en-item"><span class="label">Held-out test</span><p>' + finalN + " unseen final days after training ends.</p></div>" +
+        "</div>" +
+      "</div>";
+  }
+
+  function slideStatus(idx) {
+    const modules = DATA.modules || [];
+    const built = modules.filter(function (m) { return m.status === "implemented"; });
+    const stubs = modules.filter(function (m) { return m.status === "stub"; });
+    const puzzle = samplePuzzle();
+    const newsDates = Object.keys(NEWS).sort();
+    const counts = newsDates.map(function (d) { return ((NEWS[d] || {}).articles || []).length; });
+    const uniform = counts.length > 0 && counts.every(function (n) { return n === counts[0]; });
+    let newsHead = "";
+    let newsSub = "";
+    if (newsDates.length) {
+      newsHead = uniform ? newsDates.length + " days × " + counts[0] + " articles" : newsDates.length + " days";
+      newsSub = "Cached news for " + dayRangeLabel([newsDates[0], newsDates[newsDates.length - 1]]);
+    }
+    const builtRows = built.map(function (m) {
+      return '<div class="mod-row"><span class="mod-name">' + esc(MODULE_NAMES[m.path] || m.path) + '</span><span class="mod-path">' + esc(m.path) + "</span></div>";
+    }).join("");
+    const stubRows = stubs.map(function (m) {
+      return '<div class="stub-item"><div class="stub-head"><span class="stub-name">' + esc(MODULE_NAMES[m.path] || m.path) + "</span>" + statusTag("stub") + '</div><p class="stub-desc">' + esc(STUB_DESC[m.path] || m.note || "") + "</p></div>";
+    }).join("");
+    const lede = stubs.length
+      ? "The foundation runs today. The creator, player, improver and loop are still stubs, so no live run is claimed here."
+      : "The foundation runs today, and every module reports built.";
+    const note = stubs.length
+      ? '<div class="pending-note"><div class="pn-title">No live run yet.</div><p>The viewer opens with the bundled sample puzzle until the loop runs end to end.</p></div>'
+      : "";
+    return slideCopy(idx, "Status", "What is built, what is next.", lede) +
+      '<div class="slide-visual status-grid">' +
+        '<div class="status-col"><div class="sc-head"><span class="label">In place</span><span class="kicker">' + built.length + (built.length === 1 ? " module" : " modules") + ' + viewer</span></div><div class="mod-list">' + builtRows + "</div></div>" +
+        '<div class="status-col"><div class="sc-head"><span class="label">Still stubs</span><span class="kicker">' + stubs.length + (stubs.length === 1 ? " module" : " modules") + '</span></div><div class="stub-list">' + stubRows + "</div>" + note + "</div>" +
+        '<div class="status-col evidence-col"><div class="sc-head"><span class="label">Evidence on screen</span><span class="kicker">fixture + cache</span></div><div class="evidence-card">' +
+          (puzzle ? '<figure class="evidence-fig">' + miniGridHTML(puzzle) + '<figcaption class="ev-caption">Sample puzzle · bundled fixture</figcaption></figure>' : "") +
+          '<div class="evidence-facts">' +
+            (newsHead ? '<div class="evidence-fact"><b>' + esc(newsHead) + "</b>" + esc(newsSub) + "</div>" : "") +
+            (puzzle ? '<div class="evidence-fact"><b>' + ((puzzle.words || []).length) + " words in the sample</b>Bundled fixture with example plays, not a live run.</div>" : "") +
+          "</div>" +
+        "</div></div>" +
+      "</div>";
+  }
+
+  function slidePlayer(idx) {
+    const specs = [
+      ["Attempts", "One LLM call plans every guess up front"],
+      ["Memory", "None carried between puzzles"],
+      ["Feedback", "No letters revealed from earlier correct guesses"],
+      ["Clues", "Treated mostly as independent questions"],
+      ["Empty guess", "Counts as a miss"],
+      ["Model and prompt", "Fixed for every day and every persona"],
+    ];
+    const repo = (DATA.project && DATA.project.repo) || "";
+    const repoText = repo.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    return slideCopy(idx, "The player", "The player is not a person.",
+      "The target band is calibrated to a defined LLM player, not to measured human difficulty. Six rules describe exactly who is playing.") +
+      '<div class="slide-visual player-grid">' +
+        '<div class="spec-list">' + specs.map(function (s) {
+          return '<div class="spec-row"><span class="spec-k">' + esc(s[0]) + '</span><span class="spec-v">' + esc(s[1]) + "</span></div>";
+        }).join("") + "</div>" +
+        '<aside class="closing"><span class="label">In one line</span>' +
+          '<p class="closing-quote">The ' + CFG.tmin + " to " + CFG.tmax + " band describes this player, not human difficulty.</p>" +
+          '<p class="closing-note">Score it against the defined player, then read the number as a property of this setup.</p>' +
+          '<div class="closing-foot">' + (repo ? '<a href="' + esc(repo) + '" target="_blank" rel="noopener">' + esc(repoText) + "</a>" : "") + "<span>End of walkthrough</span></div>" +
+        "</aside>" +
+      "</div>";
+  }
+
+  const STORY = [
+    { id: "brief", label: "Brief", render: slideBrief },
+    { id: "readers", label: "Readers", render: slideReaders },
+    { id: "round", label: "Round", render: slideRound },
+    { id: "calls", label: "Calls", render: slideCalls },
+    { id: "training", label: "Training", render: slideTraining },
+    { id: "truth", label: "Truth", render: slideTruth },
+    { id: "scoring", label: "Scoring", render: slideScoring },
+    { id: "status", label: "Status", render: slideStatus },
+    { id: "player", label: "Player", render: slidePlayer },
+  ];
+
+  function storyFootHTML() {
+    const n = STORY.length;
+    const i = state.slide;
+    return '<div class="story-foot">' +
+      '<button type="button" class="btn story-nav" id="story-prev" data-action="slide-prev"' + (i === 0 ? " disabled" : "") + ' aria-label="Previous slide">← Previous</button>' +
+      '<nav class="story-rail" aria-label="Slides">' + STORY.map(function (s, idx) {
+        const on = idx === i;
+        return '<button type="button" data-action="slide" data-slide="' + idx + '" class="' + (on ? "on" : "") + '"' + (on ? ' aria-current="step"' : "") + ' aria-label="Slide ' + (idx + 1) + ": " + esc(s.label) + '"><i></i><span>' + esc(s.label) + "</span></button>";
+      }).join("") + "</nav>" +
+      '<button type="button" class="btn story-nav primary" id="story-next" data-action="slide-next"' + (i === n - 1 ? " disabled" : "") + ' aria-label="Next slide">Next →</button>' +
+    "</div>";
+  }
+
+  function renderStory() {
+    const n = STORY.length;
+    if (state.slide >= n) state.slide = 0;
+    if (state.slide < 0) state.slide = n - 1;
+    const slide = STORY[state.slide];
+    const width = (((state.slide + 1) / n) * 100).toFixed(2);
+    return '<section class="story" id="story-deck" aria-roledescription="carousel" aria-label="Project walkthrough">' +
+      '<div class="story-head">' +
+        '<span class="story-meta"><i></i>The take-home · walkthrough</span>' +
+        '<span class="story-count"><b id="story-count-cur">' + pad2(state.slide + 1) + "</b><span>/ " + pad2(n) + "</span></span>" +
+      "</div>" +
+      '<div class="story-progress" aria-hidden="true"><i id="story-bar-fill" style="width:' + width + '%"></i></div>' +
+      '<div class="story-stage enter" id="story-stage" aria-live="polite">' +
+        '<article class="slide" aria-label="' + esc(slide.label) + '">' + slide.render(state.slide) + "</article>" +
+      "</div>" +
+      storyFootHTML() +
+    "</section>";
+  }
+
+  function goSlide(index) {
+    const n = STORY.length;
+    if (!n) return;
+    const next = Math.max(0, Math.min(n - 1, index));
+    if (next === state.slide) return;
+    state.slide = next;
+    const stage = document.getElementById("story-stage");
+    if (state.tab !== "story" || !stage) { render(); return; }
+    const slide = STORY[state.slide];
+    stage.innerHTML = '<article class="slide" aria-label="' + esc(slide.label) + '">' + slide.render(state.slide) + "</article>";
+    stage.classList.remove("enter");
+    void stage.offsetWidth;
+    stage.classList.add("enter");
+    const cur = document.getElementById("story-count-cur");
+    if (cur) cur.textContent = pad2(state.slide + 1);
+    const fill = document.getElementById("story-bar-fill");
+    if (fill) fill.style.width = (((state.slide + 1) / n) * 100).toFixed(2) + "%";
+    const rail = document.querySelectorAll(".story-rail [data-slide]");
+    Array.prototype.forEach.call(rail, function (btn, idx) {
+      const on = idx === state.slide;
+      btn.classList.toggle("on", on);
+      if (on) btn.setAttribute("aria-current", "step"); else btn.removeAttribute("aria-current");
+    });
+    const prev = document.getElementById("story-prev");
+    const nextBtn = document.getElementById("story-next");
+    if (prev) prev.disabled = state.slide === 0;
+    if (nextBtn) nextBtn.disabled = state.slide === n - 1;
+    const deck = document.getElementById("story-deck");
+    if (deck) {
+      const top = deck.getBoundingClientRect().top + window.scrollY - 12;
+      if (window.scrollY > top) window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+    }
+  }
+
+  function onStoryKey(event) {
+    if (state.tab !== "story") return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const t = event.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    if (event.key === "ArrowRight" || event.key === "PageDown") {
+      if (state.slide < STORY.length - 1) { event.preventDefault(); goSlide(state.slide + 1); }
+    } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+      if (state.slide > 0) { event.preventDefault(); goSlide(state.slide - 1); }
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      goSlide(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      goSlide(STORY.length - 1);
+    }
+  }
+
   // ---------- events ----------
   function onClick(event) {
     const el = event.target.closest("[data-action]");
     if (!el) return;
     const action = el.dataset.action;
     if (action === "tab") switchTab(el.dataset.tab);
+    else if (action === "slide-prev") goSlide(state.slide - 1);
+    else if (action === "slide-next") goSlide(state.slide + 1);
+    else if (action === "slide") goSlide(Number(el.dataset.slide));
     else if (action === "puzzle") openPuzzle(el.dataset.puzzleId, false);
     else if (action === "cell") gridCellClick(Number(el.dataset.r), Number(el.dataset.c));
     else if (action === "word") selectWord(el.dataset.word);
@@ -1085,6 +1541,7 @@
       view.addEventListener("change", onChange);
       view.addEventListener("input", onInput);
     }
+    document.addEventListener("keydown", onStoryKey);
     window.addEventListener("hashchange", function () {
       const h = (location.hash || "").replace("#", "");
       if (h && TABS.some(function (t) { return t.id === h; }) && h !== state.tab) {

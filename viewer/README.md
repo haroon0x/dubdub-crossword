@@ -7,6 +7,12 @@ Static, zero-dependency observability viewer for the crossword engine. Editorial
 - `viewer/index.html` (loads `data.js`, `app.js`, `styles.css`)
 - `viewer/standalone.html` (single self-contained file, good for sharing)
 
+## Story (default)
+
+The viewer lands on **Story**, a nine-slide walkthrough of the take-home: the brief, the three readers, one round loop, the call budget, what training changes, the five truth layers, how learning is scored, what is built versus stubbed, and how the LLM player differs from a person.
+
+Controls: Previous / Next buttons, the step rail, or Left / Right arrows (Home and End jump to the ends). The masthead run picker and footer stay out of the way on this tab. Content is driven by `data.js` (model, persona specs, dates, target band, module statuses, news cache, sample puzzle), so it updates when the repo does. Open `#overview`, `#grid`, or another tab hash to land there instead.
+
 ## Run selector
 
 The selector in the masthead switches between saved runs and experiments. It lists new run folders from `runs/<run_id>/`, legacy views from `runs/loop`, `runs/final`, `runs/ablation`, `submission`, `runs/traces`, and the bundled sample puzzle.
@@ -15,6 +21,7 @@ Each run view shows its manifest, config, policy and memory snapshots, puzzles, 
 
 ## Tabs
 
+- **Story**: default landing tab. Nine-slide presentation deck with step rail, prev/next buttons and arrow-key navigation.
 - **Overview**: run facts, counts, puzzle cards, summary, policy and memory snapshots, manifest and file list.
 - **Grid**: clickable 9x9 grid, highlighted word, clue lists, answer toggle, word inspector with source link and validator state.
 - **Players**: persona switch, replay controls, miss streak, solved letters, attempt timeline, solve matrix, reading access table.
@@ -25,6 +32,7 @@ Each run view shows its manifest, config, policy and memory snapshots, puzzles, 
 
 ## Previews
 
+- `viewer/previews/story.png`
 - `viewer/previews/overview.png`
 - `viewer/previews/grid.png`
 - `viewer/previews/players.png`
@@ -32,7 +40,7 @@ Each run view shows its manifest, config, policy and memory snapshots, puzzles, 
 - `viewer/previews/loop.png`
 - `viewer/previews/news.png`
 
-Captured at a 1440 px desktop viewport from the local build with real repo artifacts.
+Captured at a 1440 x 900 viewport from the local build with real repo artifacts. `story.png` shows the opening slide of the walkthrough.
 
 ## Rebuild data
 

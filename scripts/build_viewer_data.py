@@ -142,6 +142,15 @@ def config_constants() -> dict[str, Any]:
         "FINAL_DATES": list(cw_config.FINAL_DATES),
         "FINAL_PUZZLE_IDS": list(cw_config.FINAL_PUZZLE_IDS),
         "SEED_POLICY": cw_config.SEED_POLICY,
+        "PERSONAS": [
+            {
+                "id": spec.persona.value,
+                "favorite_topics": sorted(topic.value for topic in spec.favorite_topics),
+                "miss_limit": spec.miss_limit,
+                "description": spec.description,
+            }
+            for spec in cw_config.PERSONA_SPECS.values()
+        ],
     }
 
 
